@@ -43,7 +43,7 @@ This folder is one OpenSensor Thing, `3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13`. Its
 ```sql
 CREATE SECRET (TYPE s3, ENDPOINT 'data.source.coop', URL_STYLE 'path', REGION 'us-west-2');
 SELECT date_trunc('hour', event_time_utc_us) AS hour,
-  avg(pm25_atmospheric_ug_m3) AS mean_pm25_atmospheric_ug_m3
+  avg(pm25_atmospheric_ug_m3) FILTER (WHERE pms_status = 4) AS mean_pm25_atmospheric_ug_m3
 FROM read_parquet(
   's3://walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=*/month=*/day=*/*.parquet',
   hive_partitioning = true,

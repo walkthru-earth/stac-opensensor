@@ -211,6 +211,11 @@ export const renderCollectionAgents = (collection) => {
   const columns = data['table:columns'];
   const measured = columns.filter((c) => c.roles?.[0] === 'physicalMeasurement').map((c) => `\`${c.name}\``);
   const primary = collection['opensensor:primary'];
+  // The hourly mean counts a primary value only when it passes its gate, as the Quality section says.
+  const gate = columns.find((c) => c.name === primary)?.['opensensor:valid_when'];
+  const literal = (v) => (typeof v === 'string' ? `'${v.replaceAll("'", "''")}'` : String(v));
+  const condition = gate && (gate.finite ? `isfinite(${gate.column})` : `${gate.column} = ${literal(gate.equals)}`);
+  const filter = condition ? ` FILTER (WHERE ${condition})` : '';
   const time = data['table:primary_datetime'];
   return markdown([
     `# ${escapeText(collection.title)}, guide for AI agents`,
@@ -248,7 +253,7 @@ export const renderCollectionAgents = (collection) => {
     '```sql',
     ...duckdbSecret(access),
     `SELECT date_trunc('hour', ${time}) AS hour,`,
-    `  ${primary ? `avg(${primary}) AS mean_${primary}` : 'count(*) AS rows'}`,
+    `  ${primary ? `avg(${primary})${filter} AS mean_${primary}` : 'count(*) AS rows'}`,
     'FROM read_parquet(',
     `  '${collection['partition:glob']}',`,
     '  hive_partitioning = true,',

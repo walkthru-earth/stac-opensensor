@@ -41,7 +41,7 @@ This folder is one OpenSensor Thing, `7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46`. Its
 ```sql
 CREATE SECRET (TYPE s3, REGION 'eu-central-1');
 SELECT date_trunc('hour', event_time_utc_us) AS hour,
-  avg(pm25_atmospheric_ug_m3) AS mean_pm25_atmospheric_ug_m3
+  avg(pm25_atmospheric_ug_m3) FILTER (WHERE pms_status = 4) AS mean_pm25_atmospheric_ug_m3
 FROM read_parquet(
   's3://cairo-bike-sensor/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=*/month=*/day=*/*.parquet',
   hive_partitioning = true,
