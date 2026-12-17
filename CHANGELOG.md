@@ -85,6 +85,12 @@ Breaking, ships as v0.2.0 together with regenerated firmware templates.
   (firmware issue #184). The CoreS3 copy moves to dict `f4f81218…`. The footers, the board registry first templates,
   `fixtures/golden/` and `examples/` are rebuilt to name them
 - The hourly query in a Thing AGENTS.md averages the main metric only where it passes its `opensensor:valid_when` gate
+- `registry/boards.json` `first_template` of the CoreS3, Waveshare SIM7670G and CrowPanel boards now points at the refreshed
+  copies instead of the registering templates. Copies are named `templates/<board>/<firmware.dict>.json` and every first template
+  needs a copy there, and the CrowPanel and SIM7670G bytes changed under the same dict, so the old copies cannot stay.
+  The CoreS3 dict moved, so its old copy could have stayed under its own name, and it is re-pointed too for one rule.
+  The old bytes stay in git history at their pinned commits and are identified by their SHA-256 (`desc`).
+  The `first_template` description in `json-schema/registry.json` says so
 - The File Item `parent` link is `../catalog.json`, the month Catalog, instead of the Collection.
   Its data asset gains `title` and `description`, both required
 - The Collection host provider is listed last, and exactly one provider is the host, with an http or https `url`
