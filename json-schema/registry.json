@@ -204,7 +204,7 @@
                 "pattern": "^https://"
               },
               "first_template": {
-                "description": "The template that registered the slug. href is immutable and hashes to sha256.",
+                "description": "A template of the slug with a copy in templates/. It starts as the template that registered the slug, and a template refresh may re-point it to the current copy, while the older bytes stay in git history at their pinned commits, named by their SHA-256. href is immutable and hashes to sha256.",
                 "type": "object",
                 "required": [
                   "sha256",

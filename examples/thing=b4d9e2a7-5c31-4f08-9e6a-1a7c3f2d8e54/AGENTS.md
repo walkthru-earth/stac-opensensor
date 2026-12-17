@@ -39,7 +39,7 @@ This folder is one OpenSensor Thing, `b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54`. Its
 ```sql
 CREATE SECRET (TYPE azure, ACCOUNT_NAME 'ridgeairdata');
 SELECT date_trunc('hour', event_time_utc_us) AS hour,
-  avg(pm25_mass_ug_m3) AS mean_pm25_mass_ug_m3
+  avg(pm25_mass_ug_m3) FILTER (WHERE sen6x_status = 4) AS mean_pm25_mass_ug_m3
 FROM read_parquet(
   'az://opensensor/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=*/month=*/day=*/*.parquet',
   hive_partitioning = true,

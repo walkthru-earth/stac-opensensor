@@ -796,9 +796,10 @@ They share one root Catalog here to keep the example small. In a real store the 
 
 | File | Layer |
 | --- | --- |
-| [templates/m5stack-cores3/3b4d8500….json](templates/m5stack-cores3/3b4d8500a19f42c6743b0f7d725276c96ca14a0c249f613048603afbc3cfaff9.json) | CoreS3 template, `cores3-telemetry-v6`, 81 columns |
+| [templates/m5stack-cores3/f4f81218….json](templates/m5stack-cores3/f4f81218dc80d1a8e6db043197a2f7180c4f075f9e8348df30eaceef44d68370.json) | CoreS3 template, `cores3-telemetry-v6`, 81 columns |
 | [templates/waveshare-esp32-s3-sim7670g/a8605aaf….json](templates/waveshare-esp32-s3-sim7670g/a8605aafb6f76b794e9e7fb32927be6d203afeeb14527206c0e49c1eb0436809.json) | Waveshare template, `waveshare-sim7670g-telemetry-v6`, 62 columns |
 | [templates/elecrow-crowpanel-epaper-42/e7279c4e….json](templates/elecrow-crowpanel-epaper-42/e7279c4edbe87071e4a51889124a43d7ffcd1977c79c8575887ae35bdee10903.json) | CrowPanel template, `crowpanel-epaper-telemetry-v1`, 39 columns |
+| [templates/waveshare-esp32-s3-epaper-397/a19c450b….json](templates/waveshare-esp32-s3-epaper-397/a19c450b6fc5bc4bb76e9b52e03aa75bee05cd3c1505d961771279366c820439.json) | Waveshare ePaper-3.97 template, `waveshare-epaper-397-telemetry-v1`, 39 columns, with no example Thing |
 | [examples/catalog.json](examples/catalog.json), [README.md](examples/README.md), [AGENTS.md](examples/AGENTS.md) | Root Catalog of the catalog host with its README and agent guide |
 | [examples/thing=3f2b9c1e…/README.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/README.md) | README of the fixed Thing on Source Cooperative, a mirror hosted by Walkthru.Earth |
 | [examples/thing=3f2b9c1e…/AGENTS.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/AGENTS.md) | Its guide for AI agents |

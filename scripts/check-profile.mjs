@@ -756,7 +756,8 @@ const hinted = (() => {
   const doc = structuredClone(entry.doc);
   const column = (name) => columnsOf(doc).find((c) => c.name === name);
   doc['opensensor:primary'] = 'pm25_mass_ug_m3';
-  doc['opensensor:scales'] = { 'who-2021-pm25': scaleRegistry.scales['who-2021-pm25'] };
+  // The template copy already names its scales, such as who-2021-pm10, so keep them.
+  doc['opensensor:scales'] = { ...doc['opensensor:scales'], 'who-2021-pm25': scaleRegistry.scales['who-2021-pm25'] };
   Object.assign(column('pm25_mass_ug_m3'), {
     title: 'PM2.5',
     description: 'Fine particles from the SEN63C.',
