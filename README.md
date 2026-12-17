@@ -19,7 +19,8 @@ It only defines what STAC core and existing extensions do not already cover, see
 
 - [Thing profile](PROFILE.md) fixes how a whole catalog of Things uses these fields, with a full worked example
 - Examples
-  - [Catalog example](examples/catalog.json) is the root of a network of Things
+  - [Catalog example](examples/catalog.json) is the root of a network of Things, a [Portolan](PROFILE.md#portolan) catalog
+    with a [README](examples/README.md) and an [agent guide](examples/AGENTS.md) beside it and beside each Thing
   - [Fixed Thing Collection](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/collection.json)
     is one CoreS3 Thing in one place, with its columns in `item_assets`
   - [Fixed File Item](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=2026/month=10/day=24/data_1300_0f3a9c2e5b7d41e8a6c3f0b2d9e4a713_2881-2970-0.json)

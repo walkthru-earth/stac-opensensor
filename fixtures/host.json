@@ -1,0 +1,5 @@
+{
+  "id": "opensensor-space",
+  "title": "OpenSensor Space",
+  "description": "Open data from low-cost sensor Things. Each child is one Thing Collection with its Parquet files, File Items, README.md and AGENTS.md."
+}

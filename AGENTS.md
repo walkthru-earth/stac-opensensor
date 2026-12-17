@@ -17,11 +17,13 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [json-schema/](json-schema) | `schema.json`, `profile.json`, `template.json`, `footer.json` and `registry.json`, published to Pages on release |
 | [registry/](registry) | Property registry keyed by `opensensor:property`, shared scales and the board slug registry, published beside the schemas under `registry/` |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Step by step guide for adding a board or a sensor |
-| [examples/](examples) | Root Catalog, two fixed and one moving Thing Collection, one File Item each |
+| [examples/](examples) | What a board and a catalog host write to a store. Root Catalog, two fixed and one moving Thing Collection, one File Item each, README.md and AGENTS.md beside every Catalog and Collection, year and month Catalogs and thumbnails |
 | [templates/](templates) | Example copies of the three real board templates, `templates/<board>/<firmware.dict>.json` |
 | [footers/](footers) | The `opensensor` Parquet footer and the GeoParquet `geo` key of each example file |
-| [fixtures/](fixtures) | Rows of each example file and each Thing's `owner.json`, the input of the rebuild |
+| [fixtures/](fixtures) | Rows of each example file, each Thing's `owner.json` with its upload target and `host.json`, the input of the rebuild |
 | [scripts/canonical.mjs](scripts/canonical.mjs) | Reference builder for the canonical File Item and Thing Collection |
+| [scripts/portolan.mjs](scripts/portolan.mjs) | Reference README.md and AGENTS.md renderers, their section checks and the catalog host builders |
+| [scripts/make-examples.mjs](scripts/make-examples.mjs) | Writes `examples/` from `fixtures/`. Run it after a change to the builders or the fixtures |
 | [fixtures/golden/](fixtures/golden) | One Parquet data file per board and its expected Item, loaded by firmware and mobile tests |
 | [scripts/parquet.mjs](scripts/parquet.mjs) | Reads a data file into the rows, footer and file facts the builder takes |
 | [scripts/canonical-cli.mjs](scripts/canonical-cli.mjs) | `npm run canonical`, the builder as a command for other repos' CI |
@@ -126,7 +128,8 @@ npm test
 - `npm run check-examples` validates the examples with stac-node-validator against the local OpenSensor schemas.
   It fetches the third party extension schemas, such as Table, CF and Grid, so it needs network.
 - `npm run check-profile` runs fully offline. It rebuilds every Item and Collection from `fixtures/`, checks templates,
-  footers, `geo` keys and the Catalog, and must end with `Profile OK` and the count of broken cases rejected.
+  footers, `geo` keys and the Catalogs,
+  rebuilds every Portolan file of `examples/` byte for byte, and must end with `Profile OK` and the count of broken cases rejected.
 - `npm run check-golden` runs offline. It runs `npm run canonical -- item` on every file in `fixtures/golden/`,
   expects its `<file>.json` with no differences, and checks the exit codes 1 and 2.
 
@@ -135,6 +138,7 @@ Other scripts.
 - `npm run --silent canonical -- item <file.parquet>` prints the canonical Item of a data file, `compare <a.json> <b.json>` the differences.
   `--silent` keeps npm's banner out of the JSON, so `npm run --silent canonical -- item f.parquet > item.json` works.
   It exits 0 when equal, 1 on a difference, 2 on bad input and 3 when the file gets no Item.
+- `node scripts/make-examples.mjs` rewrites `examples/`, then run `npm run format-examples`, which must leave no diff.
 - `node scripts/make-golden.mjs` rewrites `fixtures/golden/`. Its output is byte for byte stable, so a diff means a real change.
 - `npm run format-examples` rewrites the examples in the validator's format. Run it after editing an example and commit the diff.
 - `npm run check-examples-live` validates against the published schemas and only proves released versions.

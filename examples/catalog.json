@@ -1,14 +1,30 @@
 {
   "type": "Catalog",
   "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
   "id": "opensensor-space",
-  "title": "OpenSensor.Space",
-  "description": "Open data from low-cost sensor Things. Each child is one Thing Collection.",
+  "title": "OpenSensor Space",
+  "description": "Open data from low-cost sensor Things. Each child is one Thing Collection with its Parquet files, File Items, README.md and AGENTS.md.",
+  "updated": "2026-11-14T09:14:53.218407Z",
   "links": [
     {
       "rel": "root",
       "href": "./catalog.json",
       "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Guide for AI agents"
     },
     {
       "rel": "child",

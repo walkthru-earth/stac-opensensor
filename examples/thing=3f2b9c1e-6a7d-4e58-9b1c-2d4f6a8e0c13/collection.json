@@ -7,6 +7,8 @@
     "https://stac-extensions.github.io/classification/v2.0.0/schema.json",
     "https://stac-extensions.github.io/file/v2.1.0/schema.json",
     "https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/storage/v2.0.0/schema.json",
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
     "https://walkthru-earth.github.io/stac-opensensor/v0.1.0/schema.json",
     "https://walkthru-earth.github.io/stac-opensensor/v0.1.0/profile.json"
   ],
@@ -46,6 +48,7 @@
       "url": "https://walkthru.earth"
     }
   ],
+  "updated": "2026-10-24T13:14:50.412328Z",
   "extent": {
     "spatial": {
       "bbox": [
@@ -88,6 +91,15 @@
     }
   ],
   "partition:glob": "s3://walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=*/month=*/day=*/*.parquet",
+  "storage:schemes": {
+    "upload": {
+      "type": "custom-s3",
+      "platform": "https://data.source.coop",
+      "bucket": "walkthru-earth",
+      "region": "us-west-2",
+      "title": "Source Cooperative"
+    }
+  },
   "opensensor:scales": {
     "who-2021-pm25": {
       "source": "https://www.who.int/publications/i/item/9789240034228",
@@ -200,6 +212,17 @@
           "color_hint": "5C1A33"
         }
       ]
+    }
+  },
+  "assets": {
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Map preview",
+      "description": "The H3 cells of the Thing, drawn by the catalog host."
     }
   },
   "item_assets": {
@@ -1639,6 +1662,18 @@
     },
     {
       "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Guide for AI agents"
+    },
+    {
+      "rel": "describedby",
       "href": "https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/093f2b8e45cd2b9e24e1324ad9fa2e6e20ad1d47/firmware/esp-idf-cores3/bringup/telemetry_fields.inc",
       "type": "text/plain",
       "title": "Firmware column dictionary",
@@ -1652,10 +1687,22 @@
       "file:checksum": "12204dd6c4b1ef19187ed2c011ab86018e43be0f28edc3af63a0f6a27b70ff203ef3"
     },
     {
+      "rel": "via",
+      "href": "https://opensensor.space",
+      "type": "text/html",
+      "title": "Thing source"
+    },
+    {
       "rel": "license",
       "href": "https://creativecommons.org/licenses/by/4.0/",
       "type": "text/html",
       "title": "CC BY 4.0"
+    },
+    {
+      "rel": "child",
+      "href": "./year=2026/catalog.json",
+      "type": "application/json",
+      "title": "Files of 2026"
     }
   ]
 }

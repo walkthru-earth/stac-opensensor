@@ -1,0 +1,40 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
+  "id": "b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54-2026",
+  "title": "Ridge air and CO2 sensor, 2026",
+  "description": "Files of Ridge air and CO2 sensor from UTC year 2026, one child Catalog per month with files.",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../collection.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Guide for AI agents"
+    },
+    {
+      "rel": "child",
+      "href": "./month=11/catalog.json",
+      "type": "application/json",
+      "title": "November 2026"
+    }
+  ]
+}
