@@ -85,7 +85,8 @@ The next minor version ships together with regenerated firmware templates.
 - Two v0.1.0 File Item forms, OD-2026-12-17-2. The `parent` href is how a reader tells them apart.
   The current form has `../catalog.json` and a data `title` and `description`, and every new Item MUST use it.
   The earlier form has `../../../collection.json` and neither. `check-profile`, `npm run validate` and the profile schema
-  accept both and refuse an Item that mixes them. `earlierItemOf` in `scripts/checks.mjs` rebuilds the earlier form.
+  accept both and refuse an Item that mixes them. `earlierItemOf` in `scripts/checks.mjs` rebuilds the earlier form,
+  and `itemLinkErrors` holds the link and form rules that `itemErrors` runs after the schemas.
   The extension and profile URLs stay `/v0.1.0/`, because a v0.2.0 would move every firmware board template
 - Differences since commit 204365f9, the last commit the firmware copied, for consumers that rebuild documents.
   - File Item. Only the `parent` link and the data asset `title` and `description`, nothing else

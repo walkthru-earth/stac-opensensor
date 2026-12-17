@@ -537,7 +537,7 @@ and is found only by listing the partition.
 | `assets.data` `href` is relative, `./<file>.parquet` | MUST |
 | `root`, `parent` and `collection` links are relative | MUST |
 | A new Item's `parent` is the month Catalog `../catalog.json` and its `assets.data` has a `title` and a `description` | MUST |
-| An Item of the earlier form, `parent` `../../../collection.json` and no data `title` or `description`, stays valid | MUST |
+| A reader MUST accept an Item of the earlier form, `parent` `../../../collection.json` and no data `title` or `description` | MUST |
 | `assets.data` carries `file:size` and a SHA-256 multihash `file:checksum` of the uploaded bytes, with File v2.1.0 listed | MUST |
 | `opensensor:sample_interval_s` is the footer `sample_interval_ms` ÷ 1000 | MUST |
 | Measurement columns carry core `statistics` for the file, as in [Canonical form](#canonical-form) | MUST |

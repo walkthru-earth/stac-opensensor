@@ -1508,9 +1508,13 @@ for (const [file, collection] of collections.values()) {
   }
   report(file, [...checkItem(file, earlier, collectionOf(file, item), fixture.footerDoc), ...rebuildItem(file, earlier, fixture)]
     .map((e) => `the earlier form Item fails, ${e}`));
-  const mixed = structuredClone(earlier);
-  mixed.assets.data.title = item.assets.data.title;
-  mustFail(file, 'an earlier form Item with a data asset title', shared.itemErrors(file, mixed), 'earlier form Item');
+  // A mixed Item is refused by the checks and by profile.json alone, for each of the two data asset texts.
+  for (const key of ['title', 'description']) {
+    const mixed = structuredClone(earlier);
+    mixed.assets.data[key] = item.assets.data[key];
+    mustFail(file, `an earlier form Item with a data asset ${key}`, shared.itemLinkErrors(mixed), 'earlier form Item');
+    mustFail(file, `an earlier form Item with a data asset ${key}, by profile.json`, schemaErrors(profile, mixed));
+  }
   const rebuilt = structuredClone(earlier);
   rebuilt.assets.data['file:size'] += 1;
   mustFail(file, 'an earlier form Item that is not buildItem made earlier', rebuildItem(file, rebuilt, fixture), 'canonical Item');
@@ -1519,7 +1523,7 @@ for (const [file, collection] of collections.values()) {
   mustFail(file, 'an Item whose parent is neither form', shared.itemErrors(file, parent), 'parent link');
   const twice = structuredClone(item);
   twice.links.push({ rel: 'parent', href: shared.ITEM_PARENTS.earlier, type: 'application/json' });
-  mustFail(file, 'an Item with a parent link of each form', shared.itemErrors(file, twice), 'parent link');
+  mustFail(file, 'an Item with a parent link of each form', shared.itemLinkErrors(twice), 'parent link');
   const untitled = structuredClone(item);
   delete untitled.assets.data.title;
   mustFail(file, 'an Item whose data asset has no title', shared.itemErrors(file, untitled));

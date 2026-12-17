@@ -357,6 +357,12 @@ export const itemErrors = (file, doc) => {
   if (before(doc.properties?.end_datetime, doc.properties?.start_datetime)) {
     errors.push('end_datetime is before start_datetime');
   }
+  return [...errors, ...itemLinkErrors(doc)];
+};
+// The link and form rules of a File Item. itemErrors runs them after the schemas pass. profile.json refuses a
+// mixed Item too, so these rules are tested on their own, with the schemas left out.
+export const itemLinkErrors = (doc) => {
+  const errors = [];
   // The month Catalog of the host is the parent, so Portolan finds an item link to every Item.
   // An Item of the earlier form keeps the Collection as its parent, see ITEM_PARENTS.
   for (const [rel, href] of Object.entries(ITEM_LINKS).filter(([rel]) => rel !== 'parent')) {

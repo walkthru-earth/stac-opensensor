@@ -595,6 +595,57 @@
               }
             }
           }
+        },
+        {
+          "$comment": "The earlier form, whose parent is the Collection, has no data asset title and no description, so an Item cannot mix the two forms. See scripts/checks.mjs ITEM_PARENTS.",
+          "if": {
+            "properties": {
+              "links": {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "rel",
+                    "href"
+                  ],
+                  "properties": {
+                    "rel": {
+                      "const": "parent"
+                    },
+                    "href": {
+                      "const": "../../../collection.json"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "links"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assets": {
+                "properties": {
+                  "data": {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "title"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "description"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     },
