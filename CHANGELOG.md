@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Breaking, ships as v0.2.0 together with regenerated firmware templates.
+Breaking. The version stays v0.1.0 and every URL keeps `/v0.1.0/`, per OD-2026-12-17-2.
+The next minor version ships together with regenerated firmware templates.
 
 ### Added
 
