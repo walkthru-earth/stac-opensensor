@@ -86,6 +86,8 @@ See [PROFILE.md](PROFILE.md#writers).
   File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300_`.
   The `year=/month=/day=` partition is the window's UTC date. The window is 600, 900, 1800 or 3600 s.
 - The File Item data `href` is relative, `./<file>.parquet`. Item links are relative too and `datetime` is `null`.
+- A v0.1.0 File Item has two forms, told apart by its `parent` href. New Items use `../catalog.json` with a data `title`
+  and `description`. Earlier Items keep `../../../collection.json` and neither, and the checks accept both (OD-2026-12-17-2).
 - A fixed Item lists Grid and sets `grid:code`. A moving Item leaves Grid out and its geometry is the union of its cells.
 - Template bytes are minified with no final newline and are never reformatted, so their SHA-256 stays stable.
   `npm run format-examples` touches only STAC documents, never `templates/`.

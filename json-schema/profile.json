@@ -456,8 +456,6 @@
                 "href",
                 "type",
                 "roles",
-                "title",
-                "description",
                 "table:row_count",
                 "file:size",
                 "file:checksum"
@@ -555,7 +553,50 @@
             }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "$comment": "The current form, whose parent is the month Catalog, has a data asset title and description. The earlier form, whose parent is the Collection, has neither, see scripts/checks.mjs ITEM_PARENTS.",
+          "if": {
+            "properties": {
+              "links": {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "rel",
+                    "href"
+                  ],
+                  "properties": {
+                    "rel": {
+                      "const": "parent"
+                    },
+                    "href": {
+                      "const": "../catalog.json"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "links"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assets": {
+                "properties": {
+                  "data": {
+                    "required": [
+                      "title",
+                      "description"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "hasTable": {
       "contains": {

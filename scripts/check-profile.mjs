@@ -228,7 +228,9 @@ const rebuildItem = (file, doc, fixture) => {
   const entry = templates.get(`1220${fixture.footerDoc.template?.sha256}`);
   const built = buildItem({ file: fixture.file, rows: fixture.rows, footer: fixture.footerDoc, template: entry?.doc });
   if (!built.item) return [`the rows give no Item, ${built.none}`];
-  const errors = differences(built.item, doc).map((d) => `not the canonical Item, ${d}`);
+  // A reader picks the builder by the parent href. An earlier form Item is buildItem made earlier.
+  const canonical = shared.itemFormOf(doc) === 'earlier' ? shared.earlierItemOf(built.item) : built.item;
+  const errors = differences(canonical, doc).map((d) => `not the canonical Item, ${d}`);
   if (!file.endsWith(built.path)) errors.push(`the canonical path is ${built.path}`);
   return errors;
 };
@@ -1497,10 +1499,27 @@ for (const [file, collection] of collections.values()) {
 
 // Broken File Items, Catalogs and Markdown files.
 {
-  const [file, item] = itemOf('fixed');
+  const [file, item, fixture] = itemOf('fixed');
+  // The earlier form, parent the Collection and no data title or description, stays valid in a store laid out
+  // for the current form, and rebuilds from the same rows.
+  const earlier = shared.earlierItemOf(item);
+  if (shared.itemFormOf(item) !== 'current' || shared.itemFormOf(earlier) !== 'earlier') {
+    report(file, ['itemFormOf does not tell the two Item forms apart']);
+  }
+  report(file, [...checkItem(file, earlier, collectionOf(file, item), fixture.footerDoc), ...rebuildItem(file, earlier, fixture)]
+    .map((e) => `the earlier form Item fails, ${e}`));
+  const mixed = structuredClone(earlier);
+  mixed.assets.data.title = item.assets.data.title;
+  mustFail(file, 'an earlier form Item with a data asset title', shared.itemErrors(file, mixed), 'earlier form Item');
+  const rebuilt = structuredClone(earlier);
+  rebuilt.assets.data['file:size'] += 1;
+  mustFail(file, 'an earlier form Item that is not buildItem made earlier', rebuildItem(file, rebuilt, fixture), 'canonical Item');
   const parent = structuredClone(item);
-  parent.links.find((l) => l.rel === 'parent').href = '../../../collection.json';
-  mustFail(file, 'an Item whose parent is the Collection', shared.itemErrors(file, parent), 'parent link');
+  parent.links.find((l) => l.rel === 'parent').href = '../../collection.json';
+  mustFail(file, 'an Item whose parent is neither form', shared.itemErrors(file, parent), 'parent link');
+  const twice = structuredClone(item);
+  twice.links.push({ rel: 'parent', href: shared.ITEM_PARENTS.earlier, type: 'application/json' });
+  mustFail(file, 'an Item with a parent link of each form', shared.itemErrors(file, twice), 'parent link');
   const untitled = structuredClone(item);
   delete untitled.assets.data.title;
   mustFail(file, 'an Item whose data asset has no title', shared.itemErrors(file, untitled));
