@@ -17,7 +17,7 @@
 import { readdirSync, readFileSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, basename } from 'node:path';
+import { dirname, join, basename, relative } from 'node:path';
 import {
   polygonToCells, cellsToMultiPolygon, cellToLatLng, cellToParent, cellToCenterChild, getResolution, gridDisk, isValidCell,
   latLngToCell,
@@ -28,7 +28,7 @@ import {
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
 import {
-  accessOf, buildThingCatalogs, latestEnd, markdownErrors, renderCollectionAgents, renderCollectionReadme, PNG_SIGNATURE,
+  accessOf, duckdbSecret, latestEnd, markdownErrors, renderCollectionAgents, renderCollectionReadme, PNG_SIGNATURE,
 } from './portolan.mjs';
 import { collectionOf as rebuildThing, exampleFiles, thingsOf } from './make-examples.mjs';
 
@@ -285,6 +285,20 @@ report(catalogFile, checkCatalog(catalogFile, catalog));
 const timeCatalogs = [...docs].filter(([file, doc]) => doc.type === 'Catalog' && file !== catalogFile);
 for (const [file, doc] of timeCatalogs) {
   report(file, [...checkLinks(file, doc), ...shared.catalogErrors(doc)]);
+}
+// Every File Item on disk is an item link of the month Catalog above its day folder, and every item link is a File
+// Item on disk. Read from the files, not from the code that writes the Catalogs.
+const itemFiles = [...docs].filter(([, doc]) => doc.type === 'Feature').map(([file]) => file);
+const monthInventoryErrors = (file, month) => {
+  const dir = dirname(file);
+  const want = itemFiles.filter((f) => dirname(dirname(f)) === dir).map((f) => `./${relative(dir, f)}`);
+  const have = (month.links ?? []).filter((l) => l?.rel === 'item').map((l) => l.href);
+  return [...want.filter((h) => !have.includes(h)).map((h) => `File Item ${h} is not an item link`),
+    ...have.filter((h) => !want.includes(h)).map((h) => `item link ${h} is no File Item on disk`)];
+};
+for (const [file, doc] of timeCatalogs.filter(([, d]) => /-[0-9]{4}-[0-9]{2}$/.test(d.id))) report(file, monthInventoryErrors(file, doc));
+for (const file of itemFiles.filter((f) => !docs.has(join(dirname(dirname(f)), 'catalog.json')))) {
+  report(file, ['no month Catalog above its day folder']);
 }
 
 const collectionOf = (file, doc) => {
@@ -1353,6 +1367,8 @@ const targets = {
     region: 'auto' }, 's3://sensors/', 'custom-s3'],
   'MinIO on the LAN': [{ kind: 's3', flavor: 'generic', bucket: 'sensors', endpoint: 'http://minio.local:9000', prefix: 'aq/home' },
     's3://sensors/aq/home/', 'custom-s3'],
+  'virtual host style store': [{ kind: 's3', flavor: 'generic', bucket: 'sensors', endpoint: 'https://{bucket}.objects.example.org' },
+    's3://sensors/', 'custom-s3'],
   'Google Cloud Storage': [{ kind: 's3', flavor: 'gcs', bucket: 'my-sensors' }, 'gs://my-sensors/', undefined],
   'Source Cooperative': [{ kind: 'sourcecoop', account: 'my-org', product: 'air' }, 's3://my-org/air/', 'custom-s3'],
   'Azure Blob Storage': [{ kind: 'azure_sas', account: 'mysensors', container: 'opensensor' }, 'az://opensensor/', 'ms-azure'],
@@ -1371,7 +1387,20 @@ for (const [what, [target, prefix, type]] of Object.entries(targets)) {
     errors.push(...markdownErrors('collectionReadme', renderCollectionReadme(doc), doc));
     errors.push(...markdownErrors('collectionAgents', renderCollectionAgents(doc), doc));
   }
+  // DuckDB puts the bucket in front of a vhost endpoint itself, so the endpoint never holds the bucket.
+  const secret = accessOf(doc) ? duckdbSecret(accessOf(doc)).join('') : '';
+  if (/ENDPOINT '[^']*\{bucket\}|ENDPOINT 'sensors\./.test(secret)) errors.push(`the DuckDB secret names the bucket in ENDPOINT, ${secret}`);
+  if (what === 'virtual host style store' && !secret.includes("ENDPOINT 'objects.example.org', URL_STYLE 'vhost'")) {
+    errors.push(`the DuckDB secret is not vhost style at objects.example.org, ${secret}`);
+  }
   report(osuFile, errors.map((e) => `a ${what} target, ${e}`));
+}
+{
+  // The Storage extension listed with no storage:schemes, on a target that needs none.
+  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target: targets['Google Cloud Storage'][0] } });
+  doc.stac_extensions.splice(doc.stac_extensions.indexOf(shared.PORTOLAN), 0, 'https://stac-extensions.github.io/storage/v2.0.0/schema.json');
+  mustFail(osuFile, 'a gs Collection that lists the Storage extension with no storage:schemes', shared.portolanErrors(doc),
+    'Storage extension');
 }
 const brokenOwners = {
   'an ftp target': (o) => { o.target = { kind: 'ftp', bucket: 'sensors' }; },
@@ -1381,6 +1410,10 @@ const brokenOwners = {
   'a prefix with a double slash': (o) => { o.target = { ...o.target, prefix: 'a//b' }; },
   'a mirror with no source_url': (o) => { delete o.source_url; },
   'a mirror with an http source_url': (o) => { o.source_url = 'http://opensensor.space'; },
+  'a Source Cooperative account with capitals and an underscore': (o) => {
+    o.target = { kind: 'sourcecoop', account: 'My_Org', product: 'air' };
+  },
+  'a Source Cooperative account of two characters': (o) => { o.target = { kind: 'sourcecoop', account: 'ab', product: 'air' }; },
 };
 for (const [what, mutate] of Object.entries(brokenOwners)) {
   const owner = structuredClone(osu.owner);
@@ -1408,6 +1441,21 @@ const brokenPortolan = {
   'a year child link with no title': (doc) => { delete doc.links.find((l) => l.rel === 'child').title; },
   'a second host': (doc) => { doc.providers.push({ name: 'Another host', roles: ['host'], url: 'https://example.net' }); },
   'a host with no url or email': (doc) => { delete hostOf(doc).url; delete hostOf(doc).email; },
+  'a host with a null email and no url': (doc) => { delete hostOf(doc).url; hostOf(doc).email = null; },
+  'a host with an empty url': (doc) => { delete hostOf(doc).email; hostOf(doc).url = ''; },
+  'a license that is no SPDX identifier': (doc) => { doc.license = 'definitely-not-an-SPDX-license'; },
+  'a title with a line break': (doc) => { doc.title = `${doc.title}\n## Injected`; },
+  'a description with a control character': (doc) => { doc.description = `${doc.description}\u0007`; },
+  'the storage entry naming the glob bucket in the wrong member': (doc) => {
+    const entry = Object.values(doc['storage:schemes'])[0];
+    if (entry.bucket) {
+      entry.container = entry.bucket;
+      delete entry.bucket;
+    } else {
+      entry.bucket = entry.container;
+      delete entry.container;
+    }
+  },
   'an https glob': (doc) => { doc['partition:glob'] = doc['partition:glob'].replace(/^[a-z0-9]+:\/\//, 'https://'); },
   'a relative glob': (doc) => { doc['partition:glob'] = doc['partition:glob'].replace(/^[a-z0-9]+:\/\/[^/]+\//, './'); },
   'storage:schemes with no Storage extension': (doc) => {
@@ -1454,6 +1502,9 @@ for (const [file, collection] of collections.values()) {
   const untitled = structuredClone(item);
   delete untitled.assets.data.title;
   mustFail(file, 'an Item whose data asset has no title', shared.itemErrors(file, untitled));
+  const undescribed = structuredClone(item);
+  delete undescribed.assets.data.description;
+  mustFail(file, 'an Item whose data asset has no description', schemaErrors(profile, undescribed));
 }
 const brokenCatalogs = {
   'no Portolan schema URI': (doc) => { delete doc.stac_extensions; },
@@ -1479,12 +1530,13 @@ for (const [file, doc] of [[catalogFile, catalog], ...timeCatalogs]) {
   const up = structuredClone(doc);
   up.links.find((l) => l.rel === 'parent').href = '../../collection.json';
   mustFail(file, 'a month Catalog whose parent is the Collection', shared.catalogErrors(up), 'parent link');
-  // A month Catalog that misses an Item of its month is not what the host writes.
-  const [, collection] = collections.get(doc.id.slice(0, 36));
-  const thing = things.find((t) => t.dir === `thing=${collection.id}`);
-  const fewer = buildThingCatalogs(collection, thing.items.slice(1)).find((c) => c.catalog.id === doc.id)?.catalog
-    ?? { links: [] };
-  mustFail(file, 'a month Catalog with an Item left out', differences(fewer, doc));
+  // A month Catalog that misses a File Item on disk, or links one that is not there.
+  const fewer = structuredClone(doc);
+  fewer.links.splice(fewer.links.findIndex((l) => l.rel === 'item'), 1);
+  mustFail(file, 'a month Catalog with a File Item left out', monthInventoryErrors(file, fewer), 'is not an item link');
+  const extra = structuredClone(doc);
+  extra.links.push({ ...doc.links.find((l) => l.rel === 'item'), href: './day=31/data_0000_missing.json' });
+  mustFail(file, 'a month Catalog with an item link to no File Item', monthInventoryErrors(file, extra), 'no File Item on disk');
 }
 {
   const [file, collection] = collections.get('3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13');

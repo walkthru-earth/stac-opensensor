@@ -175,12 +175,24 @@
                     {
                       "required": [
                         "url"
-                      ]
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "pattern": "^https?://[^\\s]+$"
+                        }
+                      }
                     },
                     {
                       "required": [
                         "email"
-                      ]
+                      ],
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                        }
+                      }
                     }
                   ]
                 }
@@ -254,24 +266,24 @@
         "title": {
           "type": "string",
           "minLength": 1,
-          "pattern": "\\S"
+          "pattern": "\\S",
+          "not": {
+            "pattern": "[\\u0000-\\u001f\\u007f]"
+          },
+          "$comment": "No control characters, so the README.md first line and tables stay intact."
         },
         "description": {
           "type": "string",
           "minLength": 1,
-          "pattern": "\\S"
+          "pattern": "\\S",
+          "not": {
+            "pattern": "[\\u0000-\\u001f\\u007f]"
+          },
+          "$comment": "No control characters, so the README.md first line and tables stay intact."
         },
         "license": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9.+-]+$",
-          "not": {
-            "enum": [
-              "proprietary",
-              "other",
-              "various"
-            ]
-          },
-          "$comment": "An SPDX license identifier, as Portolan asks."
+          "const": "CC-BY-4.0",
+          "$comment": "An SPDX license identifier, as Portolan asks. The profile publishes every Thing under CC-BY-4.0."
         },
         "updated": {
           "type": "string",
@@ -445,6 +457,7 @@
                 "type",
                 "roles",
                 "title",
+                "description",
                 "table:row_count",
                 "file:size",
                 "file:checksum"
@@ -472,6 +485,10 @@
                   "$ref": "#/definitions/checksum"
                 },
                 "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
                   "type": "string",
                   "minLength": 1
                 }

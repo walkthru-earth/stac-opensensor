@@ -23,12 +23,12 @@ export const SECTIONS = {
 
 // Where the files of a Collection live. The bucket, the folder of the Thing under it, a public https base of that folder
 // and the store name, all from partition:glob and storage:schemes. Returns undefined for a glob it cannot read.
+export { duckdbSecret };
 export const accessOf = (collection) => {
   const match = /^(s3|gs|az):\/\/([^/]+)\/(.+)\/year=\*\/month=\*\/day=\*\/\*\.parquet$/.exec(collection['partition:glob'] ?? '');
   if (!match) return undefined;
   const [, scheme, bucket, folder] = match;
-  const entry = Object.values(collection['storage:schemes'] ?? {})
-    .find((s) => s.bucket === bucket || s.container === bucket);
+  const entry = Object.values(collection['storage:schemes'] ?? {}).find((s) => (scheme === 'az' ? s.container : s.bucket) === bucket);
   if (scheme === 'gs') {
     return { scheme, bucket, folder, store: 'Google Cloud Storage', https: `https://storage.googleapis.com/${bucket}/${folder}/` };
   }
@@ -56,11 +56,29 @@ const duckdbSecret = (access) => {
   }
   if (access.scheme === 'gs') return [];
   if (access.entry?.type === 'custom-s3') {
-    const host = access.endpoint.replace(/^https?:\/\//, '');
-    return [`CREATE SECRET (TYPE s3, ENDPOINT '${host}', URL_STYLE '${access.entry.platform.includes('{bucket}') ? 'vhost' : 'path'}'`
+    // DuckDB puts the bucket in front of the endpoint itself in vhost style, so the endpoint drops {bucket}.
+    const vhost = access.entry.platform.includes('{bucket}');
+    const host = access.entry.platform.replace(/^https?:\/\//, '').replace('{bucket}.', '');
+    return [`CREATE SECRET (TYPE s3, ENDPOINT '${host}', URL_STYLE '${vhost ? 'vhost' : 'path'}'`
       + `${access.entry.region ? `, REGION '${access.entry.region}'` : ''}${access.endpoint.startsWith('http://') ? ', USE_SSL false' : ''});`];
   }
   return [`CREATE SECRET (TYPE s3, REGION '${access.entry.region}');`];
+};
+
+// The GDAL path of one file and the config options for anonymous read. GDAL takes no glob, so it opens one file.
+const gdalOf = (access) => {
+  const file = `${access.bucket}/${access.folder}/year=YYYY/month=MM/day=DD/<file>.parquet`;
+  if (access.scheme === 'gs') return [`/vsigs/${file}`, '`GS_NO_SIGN_REQUEST=YES`'];
+  if (access.scheme === 'az') {
+    return [`/vsiaz/${file}`, `\`AZURE_STORAGE_ACCOUNT=${access.entry.account}\` and \`AZURE_NO_SIGN_REQUEST=YES\``];
+  }
+  if (access.entry.type === 'aws-s3') return [`/vsis3/${file}`, `\`AWS_REGION=${access.entry.region}\` and \`AWS_NO_SIGN_REQUEST=YES\``];
+  const vhost = access.entry.platform.includes('{bucket}');
+  const host = access.entry.platform.replace(/^https?:\/\//, '').replace('{bucket}.', '');
+  const options = [`AWS_S3_ENDPOINT=${host}`, `AWS_VIRTUAL_HOSTING=${vhost ? 'TRUE' : 'FALSE'}`,
+    ...(access.entry.platform.startsWith('http://') ? ['AWS_HTTPS=NO'] : []),
+    ...(access.entry.region ? [`AWS_REGION=${access.entry.region}`] : []), 'AWS_NO_SIGN_REQUEST=YES'];
+  return [`/vsis3/${file}`, list(options.map((o) => `\`${o}\``))];
 };
 
 const readParquet = (glob) => [
@@ -114,10 +132,19 @@ const markdown = (lines) => {
 };
 
 const linkOf = (collection, rel, type) => collection.links.find((l) => l.rel === rel && (!type || l.type === type));
-// The quantity a column measures, the last part of its opensensor:property URI, or its title.
-const quantity = (column) => cell(column.title ?? column['opensensor:property']?.split(':').at(-1) ?? '');
-const cell = (text) => String(text ?? '').replaceAll('|', '\\|');
-const names = (providers, role) => providers.filter((p) => p.roles?.includes(role)).map((p) => p.name);
+// Owner text in Markdown. <, >, |, [, ] and \ are escaped, so a title or a name never turns into HTML, a link or a
+// broken table row.
+export const escapeText = (text) => String(text ?? '').replace(/[<>|[\]\\]/g, (ch) => `\\${ch}`);
+const cell = escapeText;
+// The quantity a column measures. Its title, else a link to its property URI named by its CF standard name,
+// else the last part of a urn property.
+const quantity = (column) => {
+  const property = column['opensensor:property'] ?? '';
+  if (column.title) return cell(column.title);
+  if (/^https?:\/\//.test(property)) return `[${column['cf:standard_name'] ?? 'definition'}](${property})`;
+  return cell(property.split(':').at(-1));
+};
+const names = (providers, role) => providers.filter((p) => p.roles?.includes(role)).map((p) => escapeText(p.name));
 const list = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 // README.md of a Thing Collection, rendered by the board from its Collection. Plain Markdown with no HTML.
@@ -131,9 +158,9 @@ export const renderCollectionReadme = (collection) => {
   const contact = host.url ? `<${host.url}>` : `<${host.email}>`;
   const [start] = collection.extent.temporal.interval[0];
   return markdown([
-    `# ${collection.title}`,
+    `# ${escapeText(collection.title)}`,
     '',
-    collection.description,
+    escapeText(collection.description),
     '',
     '## Data',
     '',
@@ -168,7 +195,7 @@ export const renderCollectionReadme = (collection) => {
     '',
     '## Provenance',
     '',
-    `- Producer ${list(names(collection.providers, 'producer'))}. Host ${host.name}, ${contact}.`,
+    `- Producer ${list(names(collection.providers, 'producer'))}. Host ${escapeText(host.name)}, ${contact}.`,
     `- Measured by the board the [board template](${template.href}) describes.`,
     `- Columns from the [firmware column dictionary](${dictionary.href}).`,
     '- The board wrote this README, the [Collection](./collection.json) and every File Item.',
@@ -186,7 +213,7 @@ export const renderCollectionAgents = (collection) => {
   const primary = collection['opensensor:primary'];
   const time = data['table:primary_datetime'];
   return markdown([
-    `# ${collection.title}, guide for AI agents`,
+    `# ${escapeText(collection.title)}, guide for AI agents`,
     '',
     `This folder is one OpenSensor Thing, \`${collection.id}\`. Its metadata is in [collection.json](./collection.json).`,
     '',
@@ -196,6 +223,7 @@ export const renderCollectionAgents = (collection) => {
     `- The store is ${access.store}${access.entry ? `, described by \`storage:schemes\` in collection.json` : ''}.`,
     `- One file over https is \`${access.https}year=YYYY/month=MM/day=DD/<file>.parquet\`.`,
     '- Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.',
+    `- GDAL opens one file at a time as \`${gdalOf(access)[0]}\` with ${gdalOf(access)[1]}.`,
     '- Each file has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.',
     '',
     '## Schema',
@@ -242,7 +270,7 @@ export const renderCollectionAgents = (collection) => {
 export const markdownErrors = (kind, text, doc) => {
   const errors = [];
   const lines = text.split('\n');
-  const title = kind.endsWith('Agents') ? new RegExp(`^# .+`) : new RegExp(`^# ${doc.title?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+  const title = kind.endsWith('Agents') ? new RegExp(`^# .+`) : new RegExp(`^# ${escapeText(doc.title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
   if (!title.test(lines[0] ?? '')) errors.push(`the first line is not the title heading # ${doc.title}`);
   const headings = lines.filter((l) => l.startsWith('## ')).map((l) => l.slice(3).trim());
   let at = -1;
@@ -359,13 +387,13 @@ export const renderCatalogReadme = (catalog) => {
   const children = catalog.links.filter((l) => l.rel === 'child');
   const items = catalog.links.filter((l) => l.rel === 'item');
   return markdown([
-    `# ${catalog.title}`,
+    `# ${escapeText(catalog.title)}`,
     '',
-    catalog.description,
+    escapeText(catalog.description),
     '',
     '## Contents',
     '',
-    ...children.map((l) => `- [${l.title}](${l.href})`),
+    ...children.map((l) => `- [${escapeText(l.title)}](${l.href})`),
     ...(items.length > 0 ? [`- ${items.length} File ${items.length === 1 ? 'Item' : 'Items'}, listed as item links in [catalog.json](./catalog.json).`] : []),
     '',
     '## License',
@@ -383,7 +411,7 @@ export const renderCatalogReadme = (catalog) => {
 export const renderCatalogAgents = (catalog) => {
   const root = catalog.links.some((l) => l.rel === 'root' && l.href === './catalog.json');
   return markdown([
-    `# ${catalog.title}, guide for AI agents`,
+    `# ${escapeText(catalog.title)}, guide for AI agents`,
     '',
     root
       ? 'This is an OpenSensor catalog. Each child is one Thing, a sensor device fixed in one place or moving.'
@@ -405,8 +433,10 @@ export const renderCatalogAgents = (catalog) => {
   ]);
 };
 
-// A PNG thumbnail of the Thing's cells, drawn by the host. polygons is a list of rings of [lng, lat] positions.
-// Equirectangular, scaled to fit with a margin, filled with even odd scan lines. Deterministic bytes.
+// A PNG thumbnail of the Thing's cells, drawn by the host. polygons is a list of polygons, each a list of rings of
+// [lng, lat] positions. Equirectangular, scaled to fit with a margin. Each polygon is filled on its own with even odd
+// scan lines and the polygons are joined, so the picture is their union however many Items share a cell.
+// Deterministic bytes.
 const CRC = Array.from({ length: 256 }, (_, n) => {
   let c = n;
   for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -426,29 +456,31 @@ const chunk = (type, body) => {
   return Buffer.concat([head, body, crc]);
 };
 export const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-export const renderThumbnail = (rings, size = 256) => {
-  const points = rings.flat();
+export const renderThumbnail = (polygons, size = 256) => {
+  const points = polygons.flat(2);
   const [minX, maxX] = [Math.min(...points.map((p) => p[0])), Math.max(...points.map((p) => p[0]))];
   const [minY, maxY] = [Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[1]))];
   const scale = (size * 0.8) / Math.max(maxX - minX, maxY - minY);
   const toPixel = ([x, y]) => [size / 2 + (x - (minX + maxX) / 2) * scale, size / 2 - (y - (minY + maxY) / 2) * scale];
-  const pixelRings = rings.map((ring) => ring.map(toPixel));
+  const pixelPolygons = polygons.map((polygon) => polygon.map((ring) => ring.map(toPixel)));
   const raw = Buffer.alloc((size * 3 + 1) * size);
   for (let row = 0; row < size; row += 1) {
     const y = row + 0.5;
-    const crossings = [];
-    for (const ring of pixelRings) {
-      for (let i = 0; i + 1 < ring.length; i += 1) {
-        const [[x1, y1], [x2, y2]] = [ring[i], ring[i + 1]];
-        if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) crossings.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
+    const crossingsOf = pixelPolygons.map((polygon) => {
+      const crossings = [];
+      for (const ring of polygon) {
+        for (let i = 0; i + 1 < ring.length; i += 1) {
+          const [[x1, y1], [x2, y2]] = [ring[i], ring[i + 1]];
+          if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) crossings.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
+        }
       }
-    }
-    crossings.sort((a, b) => a - b);
+      return crossings;
+    });
     const offset = row * (size * 3 + 1);
     raw[offset] = 0;
     for (let col = 0; col < size; col += 1) {
       const x = col + 0.5;
-      const inside = crossings.filter((c) => c < x).length % 2 === 1;
+      const inside = crossingsOf.some((crossings) => crossings.filter((c) => c < x).length % 2 === 1);
       const [r, g, b] = inside ? [0x2f, 0x7d, 0x6d] : [0xf4, 0xf1, 0xea];
       raw.set([r, g, b], offset + 1 + col * 3);
     }
@@ -461,9 +493,12 @@ export const renderThumbnail = (rings, size = 256) => {
     chunk('IEND', Buffer.alloc(0))]);
 };
 
-// The rings of every Item geometry, for renderThumbnail.
-export const ringsOfItems = (items) => items.flatMap(({ item }) => (item.geometry.type === 'Polygon'
-  ? item.geometry.coordinates : item.geometry.coordinates.flat()));
+// The polygons of every Item geometry, each once, for renderThumbnail. A fixed Thing repeats its cell in every Item.
+export const polygonsOfItems = (items) => {
+  const polygons = items.flatMap(({ item }) => (item.geometry.type === 'Polygon'
+    ? [item.geometry.coordinates] : item.geometry.coordinates));
+  return [...new Map(polygons.map((polygon) => [JSON.stringify(polygon), polygon])).values()];
+};
 
 // Whether a Collection updated time is the latest end_datetime of its Items, compared as instants.
 export const latestEnd = (items) => items.map(({ item }) => item.properties.end_datetime)

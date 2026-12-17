@@ -173,7 +173,7 @@ but the Collection does not list it in its extent until the board learns of that
 The File Item travels with its Parquet file, so the data `href` is relative, `./<file>.parquet`.
 Its links are relative too. `root` is `../../../../catalog.json`, `parent` is `../catalog.json`, the month Catalog,
 and `collection` is `../../../collection.json`.
-A standalone owner bucket with no catalog host MAY use the Thing Collection as its root, and `root` links then point at it.
+A standalone owner bucket has the same links. Its owner runs the catalog host tool on it, see [Catalog host documents](#catalog-host-documents).
 
 The board fills the Thing Collection from four sources.
 
@@ -293,17 +293,17 @@ The v0.4.0 draft has the same rules and no published schema yet, so this profile
 
 | Rule | Level |
 | --- | --- |
-| Every Catalog and Collection has a non-empty `title` and `description` | MUST |
+| Every Catalog and Collection has a non-empty `title` and `description`. A Collection `title` and `description` hold no control character | MUST |
 | Every Catalog and Collection links its README.md and AGENTS.md as in [README.md and AGENTS.md](#readmemd-and-agentsmd) | MUST |
 | Every `child` and `item` link has a `title`. Item links have type `application/geo+json` | MUST |
-| `license` is an SPDX identifier, never `proprietary` or `other` | MUST |
-| Exactly one provider has the `host` role, listed last, with a `url` or an `email` | MUST |
+| `license` is an SPDX identifier, never `proprietary` or `other`. A Thing Collection is `CC-BY-4.0` | MUST |
+| Exactly one provider has the `host` role, listed last, with an http or https `url` or an `email` address | MUST |
 | A mirror has a `via` link of type `text/html` to an https source, see [Providers and mirrors](#providers-and-mirrors) | MUST |
 | The Collection has `updated` and a `thumbnail` asset of type `image/png`, `image/jpeg` or `image/webp` | MUST |
 | `partition:glob` is an absolute `s3`, `gs` or `az` URL, never a relative path or an https URL | MUST |
-| An `s3` glob has an `aws-s3` or `custom-s3` scheme for its bucket in `storage:schemes`, an `az` glob an `ms-azure` scheme for its container | MUST |
+| An `s3` glob has an `aws-s3` or `custom-s3` scheme whose `bucket` is the glob bucket, an `az` glob an `ms-azure` scheme whose `container` is the glob container | MUST |
 | The Storage extension v2.0.0 is listed exactly when `storage:schemes` is set | MUST |
-| Every File Item is linked by an `item` link of its month Catalog | MUST |
+| Every File Item is linked by an `item` link of its month Catalog, and every `item` link names a File Item in the store | MUST |
 
 ### Upload targets
 
@@ -323,13 +323,19 @@ The glob always continues with `thing=<uuid>/year=*/month=*/day=*/*.parquet`.
 A generic `endpoint` is `http` or `https` with a host and an optional port and no path, such as `http://minio.local:9000`.
 It starts with `{bucket}.` for a store that only serves virtual host style.
 The generic flavor covers MinIO, RustFS, Ceph, Cloudflare R2 and other S3 compatible stores.
-Source Cooperative serves objects path style at `https://data.source.coop/<account>/<product>/`, so the account is the bucket.
+Source Cooperative serves objects path style at `https://data.source.coop/<account>/<product>/`, so the account is the bucket
+and follows the bucket rule below.
+A `bucket` and a Source Cooperative `account` are 3 to 63 lower case letters, digits, dots and hyphens,
+starting and ending with a letter or digit. Google Cloud Storage also allows underscores, but this profile does not.
+A store in virtual host style, an `endpoint` starting `{bucket}.`, is read in DuckDB with that endpoint less `{bucket}.`
+and `URL_STYLE 'vhost'`, since DuckDB puts the bucket in front itself.
 A target the board cannot map gives no Collection, and the board reports it at setup.
 
 ### README.md and AGENTS.md
 
 Each Catalog and Collection has a README.md for people and an AGENTS.md for AI agents in its own folder.
-They are plain Markdown with no HTML, in UTF-8.
+They are plain Markdown with no HTML, in UTF-8. Owner text, a title, a description or a provider name, goes in with
+`<`, `>`, `|`, `[`, `]` and `\` escaped by a backslash, so it never turns into HTML, a link or a broken table row.
 The board renders the Collection pair from its Collection each time it writes it and uploads the three files together.
 The catalog host renders the pair of each Catalog it writes.
 [scripts/portolan.mjs](scripts/portolan.mjs) holds the reference renderers. Another writer MAY word the text differently,
@@ -345,6 +351,8 @@ The files never hold a secret, a Wi-Fi name, a device PIN or a position finer th
 
 The README `Reading` section and the AGENTS `Queries` section give a DuckDB query for the target.
 It sets an anonymous secret for the store when DuckDB needs one, then reads the glob with `hive_types` and `union_by_name`.
+The AGENTS `Access` section also gives the GDAL path of one file, `/vsis3/`, `/vsigs/` or `/vsiaz/`, with its config options,
+since GDAL takes no glob. The README column table names each quantity by its CF standard name, linked to its property URI.
 
 ### Providers and mirrors
 
@@ -375,6 +383,8 @@ The thumbnail is a PNG of the union of the Thing's Item geometries.
 The Collection names it without `file:size` and `file:checksum`, since the board cannot know the bytes.
 Portolan reports that as a warning. A standalone owner bucket with no catalog host still needs these documents,
 so the owner runs the host tool on it.
+Portolan core names a collection folder by its id. Here the folder is `thing=<uuid>`, the hive key the glob reads,
+and the id is the bare `<uuid>`. rashid does not flag the difference.
 
 ### Validation
 
@@ -384,6 +394,8 @@ The examples were also checked with the Portolan validator rashid 0.4.0 at commi
 It reports no error. It warns that a Thing id, a UUID, can start with a digit and that the thumbnail has no size or checksum.
 With the golden Parquet files beside their Items it adds warnings for the missing bbox covering column
 and for columns with no description, and still no error.
+rashid reads a `custom-s3` store only over https, so for an `http` endpoint such as a LAN MinIO it reports an info
+and skips the data pass.
 
 ## Columns
 

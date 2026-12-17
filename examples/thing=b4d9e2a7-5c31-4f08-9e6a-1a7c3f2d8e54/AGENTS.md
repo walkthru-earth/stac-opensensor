@@ -11,6 +11,9 @@ This folder is one OpenSensor Thing, `b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54`. Its
 - One file over https is
   `https://ridgeairdata.blob.core.windows.net/opensensor/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=YYYY/month=MM/day=DD/<file>.parquet`.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
+- GDAL opens one file at a time as
+  `/vsiaz/opensensor/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=YYYY/month=MM/day=DD/<file>.parquet` with
+  `AZURE_STORAGE_ACCOUNT=ridgeairdata` and `AZURE_NO_SIGN_REQUEST=YES`.
 - Each file has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
 
 ## Schema

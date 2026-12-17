@@ -68,19 +68,25 @@ Breaking, ships as v0.2.0 together with regenerated firmware templates.
 - Collection README.md and AGENTS.md, rendered by the board, with required sections the checks enforce
 - Catalog host documents. A year Catalog and a month Catalog per Thing, the month Catalog with an `item` link to each File Item,
   the Thing thumbnail and the README.md and AGENTS.md of each Catalog
+- The README.md and AGENTS.md renderers escape owner text, link each column quantity to its property URI, give the GDAL path
+  of one file, and set the DuckDB endpoint of a virtual host style store without the bucket.
+  The host thumbnail fills the union of the Item cells, so many files of one cell no longer cancel out
 - `scripts/portolan.mjs` with the reference renderers and host builders, and `scripts/make-examples.mjs`, which writes `examples/`
   from `fixtures/`. `check-profile` rebuilds every file of `examples/`, checks each README.md and AGENTS.md,
-  builds a Collection for six upload targets and rejects broken Portolan documents
+  builds a Collection for seven upload targets and rejects broken Portolan documents.
+  It also checks that each month Catalog links exactly the File Items on disk below it
 - Examples for a Source Cooperative target, an owner's own Amazon S3 bucket and an Azure Blob Storage target
 
 ### Changed
 
 - The File Item `parent` link is `../catalog.json`, the month Catalog, instead of the Collection.
-  Its data asset gains `title` and `description`
-- The Collection host provider is listed last, and exactly one provider is the host, with a `url` or an `email`
+  Its data asset gains `title` and `description`, both required
+- The Collection host provider is listed last, and exactly one provider is the host, with an http or https `url`
+  or an `email` address. A null or empty contact fails
 - `partition:glob` is any absolute `s3`, `gs` or `az` URL that the upload target gives, never only `s3://`.
   The owner config `prefix` is replaced by `target`
-- The Collection `license` must be an SPDX identifier, and `stac_extensions` adds Storage when the target has a scheme and Portolan
+- The Collection `license` is `CC-BY-4.0`, its `title` and `description` hold no control character,
+  and `stac_extensions` adds Storage when the target has a scheme and Portolan
 - The root Catalog has the title `OpenSensor Space`, lists Portolan, has `updated` and links its README.md and AGENTS.md
 - WHO scale step labels read as the app shows them, such as "Within the WHO guideline", "Within WHO interim target 4"
   and "Above every WHO target", in English and Arabic

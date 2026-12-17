@@ -12,6 +12,10 @@ This folder is one OpenSensor Thing, `3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13`. Its
 - One file over https is
   `https://data.source.coop/walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=YYYY/month=MM/day=DD/<file>.parquet`.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
+- GDAL opens one file at a time as
+  `/vsis3/walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=YYYY/month=MM/day=DD/<file>.parquet`
+  with `AWS_S3_ENDPOINT=data.source.coop`, `AWS_VIRTUAL_HOSTING=FALSE`, `AWS_REGION=us-west-2` and
+  `AWS_NO_SIGN_REQUEST=YES`.
 - Each file has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
 
 ## Schema

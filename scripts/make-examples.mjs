@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { buildCollection, buildItem, earliest, latestFile, microsOf, windowOf } from './canonical.mjs';
 import {
   buildRootCatalog, buildThingCatalogs, latestEnd, renderCatalogAgents, renderCatalogReadme, renderCollectionAgents,
-  renderCollectionReadme, renderThumbnail, ringsOfItems,
+  renderCollectionReadme, renderThumbnail, polygonsOfItems,
 } from './portolan.mjs';
 
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -68,7 +68,7 @@ export const exampleFiles = () => {
     files.set(`examples/${dir}/collection.json`, json(collection));
     files.set(`examples/${dir}/README.md`, renderCollectionReadme(collection));
     files.set(`examples/${dir}/AGENTS.md`, renderCollectionAgents(collection));
-    files.set(`examples/${dir}/thumbnail.png`, renderThumbnail(ringsOfItems(items)));
+    files.set(`examples/${dir}/thumbnail.png`, renderThumbnail(polygonsOfItems(items)));
     for (const { path, catalog } of buildThingCatalogs(collection, items)) {
       files.set(`examples/${dir}/${path}`, json(catalog));
       files.set(`examples/${dir}/${dirname(path)}/README.md`, renderCatalogReadme(catalog));

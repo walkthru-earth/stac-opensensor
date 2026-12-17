@@ -26,14 +26,14 @@ Item is one Parquet file of 10 second samples.
 | `monotonic_us` | int64 | `us` | referenceInformation | monotonic_time_since_boot |
 | `scheduled_us` | int64 | `us` | referenceInformation | scheduled_sample_time_since_boot |
 | `sample_jitter_us` | int64 | `us` | auxiliaryInformation | sample_jitter |
-| `event_time_utc_us` | int64 | `us` | coordinate | //vocab.nerc.ac.uk/collection/P07/current/CFSN0115/ |
+| `event_time_utc_us` | int64 | `us` | coordinate | [time](http://vocab.nerc.ac.uk/collection/P07/current/CFSN0115/) |
 | `clock_status` | int32 | `{code}` | qualityInformation | clock_status |
 | `pms_status` | int32 | `{code}` | qualityInformation | particle_sensor_status |
 | `pms_age_ms` | int64 | `ms` | qualityInformation | particle_sensor_frame_age |
 | `pm1_cf1_ug_m3` | int32 | `ug/m3` | physicalMeasurement | pm1_cf1_mass_concentration |
 | `pm25_cf1_ug_m3` | int32 | `ug/m3` | physicalMeasurement | pm25_cf1_mass_concentration |
 | `pm10_cf1_ug_m3` | int32 | `ug/m3` | physicalMeasurement | pm10_cf1_mass_concentration |
-| `pm1_atmospheric_ug_m3` | int32 | `ug/m3` | physicalMeasurement | //vocab.nerc.ac.uk/standard_name/mass_concentration_of_pm1_ambient_aerosol_particles_in_air/ |
+| `pm1_atmospheric_ug_m3` | int32 | `ug/m3` | physicalMeasurement | [mass_concentration_of_pm1_ambient_aerosol_particles_in_air](http://vocab.nerc.ac.uk/standard_name/mass_concentration_of_pm1_ambient_aerosol_particles_in_air/) |
 | `pm25_atmospheric_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM2.5 |
 | `pm10_atmospheric_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM10 |
 | `particles_gt03_per_01l` | int32 | `{particles}/dL` | physicalMeasurement | particle_count_gt_0p3um |
@@ -88,8 +88,8 @@ Item is one Parquet file of 10 second samples.
 | `last_write_us` | int64 | `us` | auxiliaryInformation | last_storage_write_time |
 | `last_sync_us` | int64 | `us` | auxiliaryInformation | last_storage_sync_time |
 | `queue_high_water` | int32 | `{count}` | auxiliaryInformation | queue_high_water_mark |
-| `ambient_temperature_c` | float | `Cel` | physicalMeasurement | //vocab.nerc.ac.uk/collection/P07/current/CFSN0023/ |
-| `relative_humidity_percent` | float | `%` | physicalMeasurement | //vocab.nerc.ac.uk/collection/P07/current/CFSN0413/ |
+| `ambient_temperature_c` | float | `Cel` | physicalMeasurement | [air_temperature](http://vocab.nerc.ac.uk/collection/P07/current/CFSN0023/) |
+| `relative_humidity_percent` | float | `%` | physicalMeasurement | [relative_humidity](http://vocab.nerc.ac.uk/collection/P07/current/CFSN0413/) |
 | `clock_epoch` | int32 | `{count}` | referenceInformation | clock_epoch |
 | `collection_completed_mono_us` | int64 | `us` | referenceInformation | collection_completed_time_since_boot |
 | `pms_received_mono_us` | int64 | `us` | referenceInformation | particle_sensor_frame_received_time_since_boot |

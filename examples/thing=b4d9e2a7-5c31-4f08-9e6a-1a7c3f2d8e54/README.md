@@ -26,16 +26,16 @@ second samples.
 | `monotonic_us` | int64 | `us` | referenceInformation | monotonic_time_since_boot |
 | `scheduled_us` | int64 | `us` | referenceInformation | scheduled_sample_time_since_boot |
 | `sample_jitter_us` | int64 | `us` | auxiliaryInformation | sample_jitter |
-| `event_time_utc_us` | int64 | `us` | coordinate | //vocab.nerc.ac.uk/collection/P07/current/CFSN0115/ |
+| `event_time_utc_us` | int64 | `us` | coordinate | [time](http://vocab.nerc.ac.uk/collection/P07/current/CFSN0115/) |
 | `clock_status` | int32 | `{code}` | qualityInformation | clock_status |
 | `sen6x_status` | int32 | `{code}` | qualityInformation | environmental_sensor_status |
 | `sen6x_device_status` | int64 | `{bitmask}` | qualityInformation | environmental_sensor_device_status_flags |
-| `pm1_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | //vocab.nerc.ac.uk/standard_name/mass_concentration_of_pm1_ambient_aerosol_particles_in_air/ |
+| `pm1_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | [mass_concentration_of_pm1_ambient_aerosol_particles_in_air](http://vocab.nerc.ac.uk/standard_name/mass_concentration_of_pm1_ambient_aerosol_particles_in_air/) |
 | `pm25_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | PM2.5 fine particles |
 | `pm4_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | PM4 |
 | `pm10_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | PM10 |
-| `ambient_temperature_c` | float | `Cel` | physicalMeasurement | //vocab.nerc.ac.uk/collection/P07/current/CFSN0023/ |
-| `relative_humidity_percent` | float | `%` | physicalMeasurement | //vocab.nerc.ac.uk/collection/P07/current/CFSN0413/ |
+| `ambient_temperature_c` | float | `Cel` | physicalMeasurement | [air_temperature](http://vocab.nerc.ac.uk/collection/P07/current/CFSN0023/) |
+| `relative_humidity_percent` | float | `%` | physicalMeasurement | [relative_humidity](http://vocab.nerc.ac.uk/collection/P07/current/CFSN0413/) |
 | `co2_ppm` | int32 | `[ppm]` | physicalMeasurement | CO₂ |
 | `heap_free_bytes` | int64 | `By` | auxiliaryInformation | free_heap_memory |
 | `heap_min_free_bytes` | int64 | `By` | auxiliaryInformation | minimum_free_heap_memory |

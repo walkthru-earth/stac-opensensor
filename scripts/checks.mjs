@@ -386,7 +386,8 @@ export const portolanErrors = (doc) => {
   const schemes = Object.values(doc['storage:schemes'] ?? {});
   if (glob) {
     const [, scheme, bucket] = glob;
-    const entry = schemes.find((s) => s?.bucket === bucket || s?.container === bucket);
+    // An s3 or gs glob names a bucket, an az glob names a container of the account.
+    const entry = schemes.find((s) => (scheme === 'az' ? s?.container : s?.bucket) === bucket);
     if (scheme === 's3' && !['aws-s3', 'custom-s3'].includes(entry?.type)) {
       errors.push(`no aws-s3 or custom-s3 storage:schemes entry for bucket ${bucket} of the s3 glob`);
     } else if (scheme === 's3' && entry.type === 'custom-s3' && !/^https?:\/\/[^/]+$/.test(entry.platform ?? '')) {

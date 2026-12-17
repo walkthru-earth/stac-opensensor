@@ -12,6 +12,9 @@ This folder is one OpenSensor Thing, `7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46`. Its
 - One file over https is
   `https://cairo-bike-sensor.s3.eu-central-1.amazonaws.com/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=YYYY/month=MM/day=DD/<file>.parquet`.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
+- GDAL opens one file at a time as
+  `/vsis3/cairo-bike-sensor/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=YYYY/month=MM/day=DD/<file>.parquet`
+  with `AWS_REGION=eu-central-1` and `AWS_NO_SIGN_REQUEST=YES`.
 - Each file has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
 
 ## Schema

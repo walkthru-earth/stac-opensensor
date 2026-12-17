@@ -260,8 +260,9 @@ export const targetOf = (target, thing) => {
     };
   }
   if (kind === 'sourcecoop') {
-    if (!SEGMENT.test(target.account ?? '') || !SEGMENT.test(target.product ?? '')) {
-      return { error: 'a sourcecoop target needs an account and a product' };
+    // The account is the bucket of the glob, so it follows the bucket rule of the profile schema.
+    if (!BUCKET.test(target.account ?? '') || !SEGMENT.test(target.product ?? '')) {
+      return { error: 'a sourcecoop target needs an account named like a bucket and a product' };
     }
     const where = `${target.product}/${path}`;
     return {
