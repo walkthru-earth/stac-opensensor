@@ -6,7 +6,7 @@ New decisions go at the top of the first table.
 
 Three sources feed it.
 
-- The owner decisions of 2026-12-17, id `OD-2026-12-17-1`.
+- The owner decisions of 2026-12-17, ids `OD-2026-12-17-1` and `OD-2026-12-17-2`.
 - The owner decisions of 2026-11-17, id `OD-2026-11-17-1`.
 - The owner decisions of 2026-11-04, ids `OD-2026-11-04-A` to `D`.
 - The ecosystem bridge, the cross repo log kept by the coordinators in `.handoff/ecosystem-bridge.md`.
@@ -30,13 +30,14 @@ Status words mean the following.
 
 | Id | Decision | Status |
 | --- | --- | --- |
-| OD-2026-12-17-1 | Upload is mandatory and works with any object storage, Amazon S3, S3 compatible stores on premises or in the cloud, Google Cloud Storage, Azure Blob Storage and Source Cooperative. What lands in the store is a ready to use STAC and Portolan catalog with complete metadata for people and AI agents. The board writes its Parquet files, File Items, Thing Collection and the Collection README.md and AGENTS.md. A catalog host tool writes the root Catalog, the year and month Catalogs, their README.md and AGENTS.md and the thumbnail. The Collection pins Portolan v0.3.0, the newest published schema. See [Portolan](../PROFILE.md#portolan). | decided, ships as v0.2.0 |
+| OD-2026-12-17-2 | No v0.2.0 release for the Portolan File Item now. Under OD-2026-11-04-A the extension, profile, template and footer share one version, so a v0.2.0 would move `template_version` and the footer `version`, regenerate every firmware board template and move each board's template digest. The extension and profile URLs stay `/v0.1.0/`. A v0.1.0 File Item has two forms told apart by its `parent` href, the current `../catalog.json` with a data asset `title` and `description`, and the earlier `../../../collection.json` with neither. Every new Item uses the current form, and readers and the checks accept both, because finalized sidecars are uploaded unchanged. The next minor bump ships with new firmware templates. See [File Item forms](../PROFILE.md#file-item-forms). | decided |
+| OD-2026-12-17-1 | Upload is mandatory and works with any object storage, Amazon S3, S3 compatible stores on premises or in the cloud, Google Cloud Storage, Azure Blob Storage and Source Cooperative. What lands in the store is a ready to use STAC and Portolan catalog with complete metadata for people and AI agents. The board writes its Parquet files, File Items, Thing Collection and the Collection README.md and AGENTS.md. A catalog host tool writes the root Catalog, the year and month Catalogs, their README.md and AGENTS.md and the thumbnail. The Collection pins Portolan v0.3.0, the newest published schema. See [Portolan](../PROFILE.md#portolan). | decided, stays v0.1.0 per OD-2026-12-17-2 |
 
 ## Owner decisions of 2026-11-17
 
 | Id | Decision | Status |
 | --- | --- | --- |
-| OD-2026-11-17-1 | Display hints go into published metadata. A template and a Collection MAY carry column `title`, `description`, their `_i18n` maps, `opensensor:decimals`, `opensensor:group` and `opensensor:scale`, and a main metric `opensensor:primary`. A property registry keyed by `opensensor:property` URI gives labels, definitions, groups, decimals and default scales. Clients fall back to the registry, then to the column name. A user's own overrides stay in the app. This replaces the rule that the app profile never goes into published STAC. Mobile epic [opensensor-space-mobile#219](https://github.com/walkthru-earth/opensensor-space-mobile/issues/219). See [Display hints](../PROFILE.md#display-hints). | decided, ships as v0.2.0 |
+| OD-2026-11-17-1 | Display hints go into published metadata. A template and a Collection MAY carry column `title`, `description`, their `_i18n` maps, `opensensor:decimals`, `opensensor:group` and `opensensor:scale`, and a main metric `opensensor:primary`. A property registry keyed by `opensensor:property` URI gives labels, definitions, groups, decimals and default scales. Clients fall back to the registry, then to the column name. A user's own overrides stay in the app. This replaces the rule that the app profile never goes into published STAC. Mobile epic [opensensor-space-mobile#219](https://github.com/walkthru-earth/opensensor-space-mobile/issues/219). See [Display hints](../PROFILE.md#display-hints). | decided, stays v0.1.0 per OD-2026-12-17-2 |
 
 ## Owner decisions of 2026-11-04
 

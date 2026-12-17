@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Breaking, ships as v0.2.0 together with regenerated firmware templates.
+Breaking. The version stays v0.1.0 and every URL keeps `/v0.1.0/`, per OD-2026-12-17-2.
+The next minor version ships together with regenerated firmware templates.
 
 ### Added
 
@@ -92,7 +93,22 @@ Breaking, ships as v0.2.0 together with regenerated firmware templates.
   The old bytes stay in git history at their pinned commits and are identified by their SHA-256 (`desc`).
   The `first_template` description in `json-schema/registry.json` says so
 - The File Item `parent` link is `../catalog.json`, the month Catalog, instead of the Collection.
-  Its data asset gains `title` and `description`, both required
+  Its data asset gains `title` and `description`, required in this form
+- Two v0.1.0 File Item forms, OD-2026-12-17-2. The `parent` href is how a reader tells them apart.
+  The current form has `../catalog.json` and a data `title` and `description`, and every new Item MUST use it.
+  The earlier form has `../../../collection.json` and neither. `check-profile`, `npm run validate` and the profile schema
+  accept both and refuse an Item that mixes them. `earlierItemOf` in `scripts/checks.mjs` rebuilds the earlier form,
+  and `itemLinkErrors` holds the link and form rules that `itemErrors` runs after the schemas.
+  The extension and profile URLs stay `/v0.1.0/`, because a v0.2.0 would move every firmware board template
+- Differences since commit 204365f9, the last commit the firmware copied, for consumers that rebuild documents.
+  - File Item. Only the `parent` link and the data asset `title` and `description`, nothing else
+  - Thing Collection. `buildCollection` takes the owner `target` instead of `prefix`, and returns nothing for an invalid target
+    or for a mirror with no https `source_url`. `partition:glob` and `storage:schemes` come from the target.
+    `stac_extensions` adds Storage after Partition when the target has a scheme, and Portolan before the OpenSensor extension.
+    `title` and `description` fall back to the template title and a sentence with the mobility and sample interval.
+    The host provider is listed last. `updated` is the ledger end. `assets.thumbnail` is added.
+    The links add the README `describedby` and `agents` links after `parent`, a `via` link to the source for a mirror
+    before `license`, and one `child` link per UTC year of the extent after `license`
 - The Collection host provider is listed last, and exactly one provider is the host, with an http or https `url`
   or an `email` address. A null or empty contact fails
 - `partition:glob` is any absolute `s3`, `gs` or `az` URL that the upload target gives, never only `s3://`.

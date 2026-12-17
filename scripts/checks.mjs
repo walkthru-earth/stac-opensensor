@@ -357,13 +357,47 @@ export const itemErrors = (file, doc) => {
   if (before(doc.properties?.end_datetime, doc.properties?.start_datetime)) {
     errors.push('end_datetime is before start_datetime');
   }
+  return [...errors, ...itemLinkErrors(doc)];
+};
+// The link and form rules of a File Item. itemErrors runs them after the schemas pass. profile.json refuses a
+// mixed Item too, so these rules are tested on their own, with the schemas left out.
+export const itemLinkErrors = (doc) => {
+  const errors = [];
   // The month Catalog of the host is the parent, so Portolan finds an item link to every Item.
-  for (const [rel, href] of Object.entries(ITEM_LINKS)) {
+  // An Item of the earlier form keeps the Collection as its parent, see ITEM_PARENTS.
+  for (const [rel, href] of Object.entries(ITEM_LINKS).filter(([rel]) => rel !== 'parent')) {
     if (!doc.links.some((l) => l.rel === rel && l.href === href)) errors.push(`${rel} link is not ${href}`);
+  }
+  const form = itemFormOf(doc);
+  if (!form) {
+    errors.push(`parent link is not ${ITEM_PARENTS.current}, or ${ITEM_PARENTS.earlier} in the earlier form`);
+  } else if (form === 'earlier' && (doc.assets?.data?.title !== undefined || doc.assets?.data?.description !== undefined)) {
+    errors.push('an earlier form Item, whose parent is the Collection, has a data asset title or description');
   }
   return errors;
 };
 export const ITEM_LINKS = { root: '../../../../catalog.json', parent: '../catalog.json', collection: '../../../collection.json' };
+
+// The two File Item forms of v0.1.0, told apart by the parent href. Every new Item MUST use the current form,
+// whose parent is the month Catalog and whose data asset has a title and a description.
+// The earlier form, written before the Portolan layout, has the Collection as its parent and neither.
+// Boards and apps upload earlier Items unchanged, so a store laid out for the current form holds both.
+export const ITEM_PARENTS = { current: '../catalog.json', earlier: '../../../collection.json' };
+// 'current', 'earlier', or undefined when the Item has no single parent link of either form.
+export const itemFormOf = (doc) => {
+  const parents = (doc?.links ?? []).filter((l) => l?.rel === 'parent');
+  if (parents.length !== 1) return undefined;
+  return Object.keys(ITEM_PARENTS).find((form) => ITEM_PARENTS[form] === parents[0].href);
+};
+// The earlier form of a current form Item, which is what buildItem wrote before the Portolan layout.
+// A reader rebuilds an earlier Item with buildItem and then this.
+export const earlierItemOf = (item) => {
+  const doc = structuredClone(item);
+  delete doc.assets.data.title;
+  delete doc.assets.data.description;
+  doc.links.find((l) => l.rel === 'parent').href = ITEM_PARENTS.earlier;
+  return doc;
+};
 
 // The Portolan rules of a Thing Collection that the profile schema cannot hold. PROFILE.md, Portolan, has them.
 export const PORTOLAN = 'https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json';

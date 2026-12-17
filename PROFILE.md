@@ -172,7 +172,8 @@ but the Collection does not list it in its extent until the board learns of that
 
 The File Item travels with its Parquet file, so the data `href` is relative, `./<file>.parquet`.
 Its links are relative too. `root` is `../../../../catalog.json`, `parent` is `../catalog.json`, the month Catalog,
-and `collection` is `../../../collection.json`.
+and `collection` is `../../../collection.json`. An Item written before the Portolan layout has the Collection as its
+`parent`, see [File Item forms](#file-item-forms).
 A standalone owner bucket has the same links. Its owner runs the catalog host tool on it, see [Catalog host documents](#catalog-host-documents).
 
 The board fills the Thing Collection from four sources.
@@ -534,8 +535,9 @@ and is found only by listing the partition.
 | `start_datetime` and `end_datetime` are the smallest and largest `event_time_utc_us`, `datetime` is `null` | MUST |
 | `assets.data` is the Parquet file with role `data` and `table:row_count` | MUST |
 | `assets.data` `href` is relative, `./<file>.parquet` | MUST |
-| `root`, `parent` and `collection` links are relative, and `parent` is the month Catalog `../catalog.json` | MUST |
-| `assets.data` has a `title` and a `description` | MUST |
+| `root`, `parent` and `collection` links are relative | MUST |
+| A new Item's `parent` is the month Catalog `../catalog.json` and its `assets.data` has a `title` and a `description` | MUST |
+| A reader MUST accept an Item of the earlier form, `parent` `../../../collection.json` and no data `title` or `description` | MUST |
 | `assets.data` carries `file:size` and a SHA-256 multihash `file:checksum` of the uploaded bytes, with File v2.1.0 listed | MUST |
 | `opensensor:sample_interval_s` is the footer `sample_interval_ms` ÷ 1000 | MUST |
 | Measurement columns carry core `statistics` for the file, as in [Canonical form](#canonical-form) | MUST |
@@ -559,6 +561,27 @@ That is 2 × 0.5314 km ÷ 111.32 km = 0.00955, rounded up to `0.01`. It is the s
 
 `statistics` holds `minimum`, `maximum` and `mean` of the counted rows, and `valid_percent`, the counted rows over all rows.
 A row counts when its value is finite and passes `opensensor:valid_when`. [Canonical form](#canonical-form) has the exact rules.
+
+### File Item forms
+
+A v0.1.0 File Item comes in two forms, and its `parent` href tells them apart.
+No other field differs, so a reader picks the builder by that href.
+
+| Form | `parent` | Data asset `title` and `description` | Written by |
+| --- | --- | --- | --- |
+| Current | `../catalog.json`, the month Catalog | Present, the texts in [Canonical form](#canonical-form) | Every new Item. A writer MUST use this form |
+| Earlier | `../../../collection.json`, the Collection | Absent | Boards and apps before the Portolan layout |
+
+A finalized sidecar is never rewritten, so a board and the app upload an earlier Item unchanged.
+A store laid out for the current form holds both, and the month Catalog lists an `item` link to each.
+An earlier Item's `parent` still resolves there, since the Collection sits three folders up.
+On a card or in a phone archive there is no month Catalog, so the current `parent` does not resolve there.
+Readers on those copies read sidecars by path and never follow `parent`.
+
+To rebuild an earlier Item, build the current one with `buildItem`, then drop the data `title` and `description`
+and set `parent` to `../../../collection.json`. `earlierItemOf` in `scripts/checks.mjs` does that.
+`npm run check-profile` and `npm run validate` accept both forms, and refuse an Item that mixes them.
+The next minor version, which ships with new firmware templates, MAY drop the earlier form.
 
 ## Location
 
