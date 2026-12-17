@@ -89,7 +89,7 @@
       "title": "Parquet data file",
       "description": "One rotation window of the Thing samples, one row per sample, with a native GEOMETRY point column.",
       "file:size": 9700,
-      "file:checksum": "1220f75ee32ed7b9160008fb544a827aebeccaf27aa641b3ba8354163b28920cbe45",
+      "file:checksum": "12208f9487283ad860d8d9a1458c936f2c64548cf0a2604b456693e3154266a42422",
       "table:row_count": 90,
       "table:columns": [
         {

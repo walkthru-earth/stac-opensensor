@@ -76,9 +76,14 @@ Breaking, ships as v0.2.0 together with regenerated firmware templates.
   builds a Collection for seven upload targets and rejects broken Portolan documents.
   It also checks that each month Catalog links exactly the File Items on disk below it
 - Examples for a Source Cooperative target, an owner's own Amazon S3 bucket and an Azure Blob Storage target
+- Waveshare ESP32-S3-ePaper-3.97 template `waveshare-epaper-397-telemetry-v1` with a SEN63C, copied from firmware main,
+  and its board in `registry/boards.json`
 
 ### Changed
 
+- The CoreS3, Waveshare SIM7670G and CrowPanel template copies are refreshed byte for byte from firmware main
+  (firmware issue #184). The CoreS3 copy moves to dict `f4f81218…`. The footers, the board registry first templates,
+  `fixtures/golden/` and `examples/` are rebuilt to name them
 - The File Item `parent` link is `../catalog.json`, the month Catalog, instead of the Collection.
   Its data asset gains `title` and `description`, both required
 - The Collection host provider is listed last, and exactly one provider is the host, with an http or https `url`
