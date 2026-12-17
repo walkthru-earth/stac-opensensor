@@ -1,0 +1,40 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
+  "id": "3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13-2026-10",
+  "title": "Osu air sensor, October 2026",
+  "description": "File Items of Osu air sensor from October 2026 UTC, one item link per uploaded file.",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Guide for AI agents"
+    },
+    {
+      "rel": "item",
+      "href": "./day=24/data_1300_0f3a9c2e5b7d41e8a6c3f0b2d9e4a713_2881-2970-0.json",
+      "type": "application/geo+json",
+      "title": "24 October 2026, window from 13:00 UTC"
+    }
+  ]
+}

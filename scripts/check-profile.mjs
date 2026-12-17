@@ -12,7 +12,9 @@
 // 6. Every board slug in templates/, footers/ and examples/ is in registry/boards.json.
 // 7. scripts/validate.mjs passes every document of this repository on its own.
 // 8. Broken documents must fail, so the checks above cannot pass by accident.
-import { readdirSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
+// 9. Portolan. Every file a board or a catalog host writes to the store equals what scripts/make-examples.mjs
+//    builds, each README.md and AGENTS.md holds its sections, and broken Portolan documents fail.
+import { readdirSync, readFileSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, basename } from 'node:path';
@@ -25,6 +27,10 @@ import {
   earliest, isLocated, microsOf, latestFile,
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
+import {
+  accessOf, buildThingCatalogs, latestEnd, markdownErrors, renderCollectionAgents, renderCollectionReadme, PNG_SIGNATURE,
+} from './portolan.mjs';
+import { collectionOf as rebuildThing, exampleFiles, thingsOf } from './make-examples.mjs';
 
 const { read, sha256, schemaErrors, checkRegistry, columnErrors, columnsOf } = shared;
 const {
@@ -100,7 +106,12 @@ const ownerOf = (thing) => {
 
 // 3. Collections
 const checkCollection = (file, doc) => {
-  const errors = [...schemaErrors(profile, doc), ...checkLinks(file, doc), ...hintErrors(doc)];
+  const errors = [...schemaErrors(profile, doc), ...checkLinks(file, doc), ...hintErrors(doc), ...shared.portolanErrors(doc)];
+  for (const [key, asset] of Object.entries(doc.assets ?? {})) {
+    if (typeof asset?.href === 'string' && !hasScheme(asset.href) && !existsSync(join(dirname(file), asset.href))) {
+      errors.push(`asset ${key} ${asset.href} does not resolve`);
+    }
+  }
   if (basename(dirname(file)) !== `thing=${doc.id}`) {
     errors.push(`Collection does not sit in thing=${doc.id}/`);
   }
@@ -154,10 +165,12 @@ const rebuildCollection = (doc, items) => {
   const boxes = mine.map(([, item]) => item.bbox);
   const ledger = {
     start: earliest(mine.map(([, item]) => item.properties.start_datetime)),
+    end: latestEnd(mine.map(([, item]) => ({ item }))),
     bbox: [0, 1].map((k) => Math.min(...boxes.map((b) => b[k]))).concat([2, 3].map((k) => Math.max(...boxes.map((b) => b[k])))),
   };
-  return differences(buildCollection({ template: entry.doc, footer, owner, ledger }), doc)
-    .map((d) => `not the canonical Collection, ${d}`);
+  const built = buildCollection({ template: entry.doc, footer, owner, ledger });
+  if (!built) return ['the owner config gives no Collection, no valid target or a mirror with no source_url'];
+  return differences(built, doc).map((d) => `not the canonical Collection, ${d}`);
 };
 
 // 4. Items
@@ -265,8 +278,14 @@ const checkCatalog = (file, doc) => {
   }
   return errors;
 };
-const [catalogFile, catalog] = [...docs].find(([, doc]) => doc.type === 'Catalog');
+const catalogFile = 'examples/catalog.json';
+const catalog = docs.get(catalogFile);
 report(catalogFile, checkCatalog(catalogFile, catalog));
+// The year and month Catalogs of each Thing, written by the catalog host.
+const timeCatalogs = [...docs].filter(([file, doc]) => doc.type === 'Catalog' && file !== catalogFile);
+for (const [file, doc] of timeCatalogs) {
+  report(file, [...checkLinks(file, doc), ...shared.catalogErrors(doc)]);
+}
 
 const collectionOf = (file, doc) => {
   const link = doc.links?.find((l) => l.rel === 'collection');
@@ -1294,8 +1313,205 @@ const noPeriod = structuredClone(scaleRegistry);
 delete noPeriod.scales['who-2021-pm10'].period;
 mustFail('registry/scales.json', 'a scale registry with a scale that has no period', checkRegistry(registry, noPeriod));
 
+// 9. Portolan
+// Every file under examples/ is one a board or the catalog host writes, rebuilt from fixtures/, and no other.
+const built = exampleFiles();
+const onDisk = readdirSync('examples', { recursive: true }).filter((n) => /\.(json|md|png)$/.test(n)).map((n) => `examples/${n}`);
+for (const [file, body] of built) {
+  if (!existsSync(file)) {
+    report(file, ['missing, scripts/make-examples.mjs writes it']);
+  } else if (file.endsWith('.json')) {
+    report(file, differences(JSON.parse(body), read(file)).map((d) => `not what the board or host writes, ${d}`));
+  } else if (!Buffer.from(body).equals(readFileSync(file))) {
+    report(file, ['not the bytes scripts/make-examples.mjs writes, run it and review the diff']);
+  }
+}
+for (const file of onDisk.filter((f) => !built.has(f))) report(file, ['no board or host writes this file']);
+
+// The README.md and AGENTS.md beside each Collection and Catalog hold their sections.
+const markdownKind = (file) => {
+  const dir = dirname(file);
+  const doc = docs.get(join(dir, 'collection.json')) ?? docs.get(join(dir, 'catalog.json'));
+  const kind = `${doc?.type === 'Collection' ? 'collection' : 'catalog'}${basename(file) === 'README.md' ? 'Readme' : 'Agents'}`;
+  return { kind, doc };
+};
+for (const file of onDisk.filter((f) => /\/(README|AGENTS)\.md$/.test(f))) {
+  const { kind, doc } = markdownKind(file);
+  report(file, doc ? markdownErrors(kind, readFileSync(file, 'utf8'), doc) : ['no collection.json or catalog.json beside it']);
+}
+for (const file of onDisk.filter((f) => f.endsWith('.png'))) {
+  if (!readFileSync(file).subarray(0, 8).equals(PNG_SIGNATURE)) report(file, ['not a PNG file']);
+}
+
+// Each upload target gives a Collection that passes, with its glob and Storage extension scheme.
+const things = thingsOf();
+const osu = things.find((t) => t.dir === 'thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13');
+const osuFile = `examples/${osu.dir}/collection.json`;
+const targets = {
+  'Amazon S3': [{ kind: 's3', flavor: 'aws', bucket: 'my-sensors', region: 'eu-west-1' }, 's3://my-sensors/', 'aws-s3'],
+  'Cloudflare R2': [{ kind: 's3', flavor: 'generic', bucket: 'sensors', endpoint: 'https://0123456789abcdef.r2.cloudflarestorage.com',
+    region: 'auto' }, 's3://sensors/', 'custom-s3'],
+  'MinIO on the LAN': [{ kind: 's3', flavor: 'generic', bucket: 'sensors', endpoint: 'http://minio.local:9000', prefix: 'aq/home' },
+    's3://sensors/aq/home/', 'custom-s3'],
+  'Google Cloud Storage': [{ kind: 's3', flavor: 'gcs', bucket: 'my-sensors' }, 'gs://my-sensors/', undefined],
+  'Source Cooperative': [{ kind: 'sourcecoop', account: 'my-org', product: 'air' }, 's3://my-org/air/', 'custom-s3'],
+  'Azure Blob Storage': [{ kind: 'azure_sas', account: 'mysensors', container: 'opensensor' }, 'az://opensensor/', 'ms-azure'],
+};
+for (const [what, [target, prefix, type]] of Object.entries(targets)) {
+  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target } });
+  if (!doc) {
+    report(osuFile, [`a ${what} target gives no Collection`]);
+    continue;
+  }
+  const errors = [...schemaErrors(profile, doc), ...shared.portolanErrors(doc)];
+  if (!doc['partition:glob'].startsWith(`${prefix}thing=${doc.id}/`)) errors.push(`glob ${doc['partition:glob']} does not start ${prefix}`);
+  if (Object.values(doc['storage:schemes'] ?? {})[0]?.type !== type) errors.push(`storage scheme is not ${type}`);
+  if (!accessOf(doc)) errors.push('accessOf cannot read the glob and scheme');
+  else {
+    errors.push(...markdownErrors('collectionReadme', renderCollectionReadme(doc), doc));
+    errors.push(...markdownErrors('collectionAgents', renderCollectionAgents(doc), doc));
+  }
+  report(osuFile, errors.map((e) => `a ${what} target, ${e}`));
+}
+const brokenOwners = {
+  'an ftp target': (o) => { o.target = { kind: 'ftp', bucket: 'sensors' }; },
+  'a generic endpoint with a path': (o) => { o.target = { kind: 's3', flavor: 'generic', bucket: 'b1', endpoint: 'https://s3.example.com/x' }; },
+  'an aws target with no region': (o) => { o.target = { kind: 's3', flavor: 'aws', bucket: 'my-sensors' }; },
+  'an azure account in capitals': (o) => { o.target = { kind: 'azure_sas', account: 'MySensors', container: 'opensensor' }; },
+  'a prefix with a double slash': (o) => { o.target = { ...o.target, prefix: 'a//b' }; },
+  'a mirror with no source_url': (o) => { delete o.source_url; },
+  'a mirror with an http source_url': (o) => { o.source_url = 'http://opensensor.space'; },
+};
+for (const [what, mutate] of Object.entries(brokenOwners)) {
+  const owner = structuredClone(osu.owner);
+  mutate(owner);
+  mustFail(`fixtures/${osu.dir}/owner.json`, `an owner config with ${what}`, rebuildThing({ ...osu, owner }) ? [] : ['no Collection']);
+}
+
+// Broken Portolan Collections. Each Collection gets the cases that apply to its target and providers.
+const drop = (doc, rel, type) => { doc.links = doc.links.filter((l) => !(l.rel === rel && (!type || l.type === type))); };
+const hostOf = (doc) => doc.providers.find((p) => p.roles.includes('host'));
+const brokenPortolan = {
+  'no Portolan schema URI': (doc) => { doc.stac_extensions = doc.stac_extensions.filter((e) => e !== shared.PORTOLAN); },
+  'an empty title': (doc) => { doc.title = ''; },
+  'a blank description': (doc) => { doc.description = '   '; },
+  'license proprietary': (doc) => { doc.license = 'proprietary'; },
+  'no updated': (doc) => { delete doc.updated; },
+  'an updated before the extent start': (doc) => { doc.updated = '2020-01-01T00:00:00Z'; },
+  'no README link': (doc) => drop(doc, 'describedby', 'text/markdown'),
+  'a README link of type text/plain': (doc) => { doc.links.find((l) => l.href === './README.md').type = 'text/plain'; },
+  'no agents link': (doc) => drop(doc, 'agents'),
+  'no thumbnail': (doc) => { delete doc.assets; },
+  'an SVG thumbnail': (doc) => { doc.assets.thumbnail.type = 'image/svg+xml'; },
+  'a thumbnail that is not there': (doc) => { doc.assets.thumbnail.href = './preview.png'; },
+  'no year child link': (doc) => drop(doc, 'child'),
+  'a year child link with no title': (doc) => { delete doc.links.find((l) => l.rel === 'child').title; },
+  'a second host': (doc) => { doc.providers.push({ name: 'Another host', roles: ['host'], url: 'https://example.net' }); },
+  'a host with no url or email': (doc) => { delete hostOf(doc).url; delete hostOf(doc).email; },
+  'an https glob': (doc) => { doc['partition:glob'] = doc['partition:glob'].replace(/^[a-z0-9]+:\/\//, 'https://'); },
+  'a relative glob': (doc) => { doc['partition:glob'] = doc['partition:glob'].replace(/^[a-z0-9]+:\/\/[^/]+\//, './'); },
+  'storage:schemes with no Storage extension': (doc) => {
+    doc.stac_extensions = doc.stac_extensions.filter((e) => !e.includes('/storage/'));
+  },
+  'no storage:schemes': (doc) => {
+    delete doc['storage:schemes'];
+    doc.stac_extensions = doc.stac_extensions.filter((e) => !e.includes('/storage/'));
+  },
+  'a storage scheme for another bucket': (doc) => {
+    const entry = Object.values(doc['storage:schemes'])[0];
+    if (entry.bucket) entry.bucket = 'another-bucket';
+    else entry.container = 'another-container';
+  },
+};
+for (const [file, collection] of collections.values()) {
+  const mirror = !collection.providers.some((p) => p.roles.includes('producer') && p.roles.includes('host'));
+  const cases = {
+    ...brokenPortolan,
+    ...(collection.providers.length > 1 ? { 'the host not last': (doc) => { doc.providers.reverse(); } } : {}),
+    ...(mirror ? { 'a mirror with no via link': (doc) => drop(doc, 'via') }
+      : { 'a via link on an official Collection': (doc) => {
+        doc.links.push({ rel: 'via', href: 'https://example.com', type: 'text/html', title: 'Source' });
+      } }),
+    ...(collection['partition:glob'].startsWith('az://')
+      ? { 'an Azure glob with an aws-s3 scheme': (doc) => { Object.values(doc['storage:schemes'])[0].type = 'aws-s3'; } }
+      : { 'a custom-s3 platform with a path': (doc) => {
+        Object.assign(Object.values(doc['storage:schemes'])[0], { type: 'custom-s3', platform: 'https://s3.example.com/bucket' });
+      } }),
+  };
+  for (const [what, mutate] of Object.entries(cases)) {
+    const doc = structuredClone(collection);
+    mutate(doc);
+    mustFail(file, `a Portolan Collection with ${what}`, checkCollection(file, doc));
+  }
+}
+
+// Broken File Items, Catalogs and Markdown files.
+{
+  const [file, item] = itemOf('fixed');
+  const parent = structuredClone(item);
+  parent.links.find((l) => l.rel === 'parent').href = '../../../collection.json';
+  mustFail(file, 'an Item whose parent is the Collection', shared.itemErrors(file, parent), 'parent link');
+  const untitled = structuredClone(item);
+  delete untitled.assets.data.title;
+  mustFail(file, 'an Item whose data asset has no title', shared.itemErrors(file, untitled));
+}
+const brokenCatalogs = {
+  'no Portolan schema URI': (doc) => { delete doc.stac_extensions; },
+  'no title': (doc) => { delete doc.title; },
+  'no agents link': (doc) => drop(doc, 'agents'),
+  'a README link of type text/plain': (doc) => { doc.links.find((l) => l.href === './README.md').type = 'text/plain'; },
+  'a child or item link with no title': (doc) => {
+    delete doc.links.find((l) => l.rel === 'child' || l.rel === 'item').title;
+  },
+};
+for (const [file, doc] of [[catalogFile, catalog], ...timeCatalogs]) {
+  for (const [what, mutate] of Object.entries(brokenCatalogs)) {
+    const broken = structuredClone(doc);
+    mutate(broken);
+    mustFail(file, `a Catalog with ${what}`, [...checkLinks(file, broken), ...shared.catalogErrors(broken)]);
+  }
+}
+{
+  const [file, doc] = timeCatalogs.find(([, d]) => d.links.some((l) => l.rel === 'item'));
+  const json = structuredClone(doc);
+  json.links.find((l) => l.rel === 'item').type = 'application/json';
+  mustFail(file, 'a month Catalog with an application/json item link', shared.catalogErrors(json), 'item link');
+  const up = structuredClone(doc);
+  up.links.find((l) => l.rel === 'parent').href = '../../collection.json';
+  mustFail(file, 'a month Catalog whose parent is the Collection', shared.catalogErrors(up), 'parent link');
+  // A month Catalog that misses an Item of its month is not what the host writes.
+  const [, collection] = collections.get(doc.id.slice(0, 36));
+  const thing = things.find((t) => t.dir === `thing=${collection.id}`);
+  const fewer = buildThingCatalogs(collection, thing.items.slice(1)).find((c) => c.catalog.id === doc.id)?.catalog
+    ?? { links: [] };
+  mustFail(file, 'a month Catalog with an Item left out', differences(fewer, doc));
+}
+{
+  const [file, collection] = collections.get('3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13');
+  const readme = renderCollectionReadme(collection);
+  const agents = renderCollectionAgents(collection);
+  const brokenMarkdown = [
+    ['collectionReadme', 'a README with no Provenance section', readme.replace('## Provenance', '## Source'), 'Provenance'],
+    ['collectionReadme', 'a README with no License section', readme.replace('## License', '## Terms'), 'License'],
+    ['collectionReadme', 'a README that leaves out a column', readme.replace('`pms_status`', '`pms`'), 'pms_status'],
+    ['collectionReadme', 'a README with the title of another Thing', readme.replace(/^# .*/, '# Cairo bike sensor'), 'title'],
+    ['collectionReadme', 'a README with sections out of order',
+      readme.replace('## Data', '## Swap').replace('## Columns', '## Data').replace('## Swap', '## Columns'), 'section'],
+    ['collectionAgents', 'an AGENTS.md with no glob', agents.replaceAll(collection['partition:glob'], 's3://x/*.parquet'), 'glob'],
+    ['collectionAgents', 'an AGENTS.md with no Queries section', agents.replace('## Queries', '## Examples'), 'Queries'],
+    ['collectionAgents', 'an AGENTS.md that does not explain hive_types',
+      agents.replaceAll('hive_types', 'types'), 'hive_types'],
+    ['catalogReadme', 'a root README with no Contents section',
+      readFileSync('examples/README.md', 'utf8').replace('## Contents', '## Things'), 'Contents'],
+  ];
+  for (const [kind, what, text, expect] of brokenMarkdown) {
+    mustFail(file, what, markdownErrors(kind, text, kind.startsWith('catalog') ? catalog : collection), expect);
+  }
+}
+
 if (failures > 0) {
   process.exit(1);
 }
 console.log(`Profile OK. ${templates.size} templates, ${collections.size} Collections, ${items.length} Items `
-  + `rebuilt from rows, ${footerFiles.length} footers with geo keys, ${rejected} broken cases rejected`);
+  + `rebuilt from rows, ${footerFiles.length} footers with geo keys, ${built.size} Portolan files rebuilt, `
+  + `${Object.keys(targets).length} upload targets, ${rejected} broken cases rejected`);

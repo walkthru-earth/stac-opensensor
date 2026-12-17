@@ -62,13 +62,19 @@ The `templates/` folder of this repository holds example copies only. It is not 
 ## Catalog layout
 
 ```text
-catalog.json                                          root Catalog, one child link per Thing
-thing=<uuid>/collection.json                          Thing Collection, columns in item_assets
+catalog.json, README.md, AGENTS.md                    root Catalog, one child link per Thing, by the host
+thing=<uuid>/collection.json                          Thing Collection, columns in item_assets, by the board
+thing=<uuid>/README.md, AGENTS.md                     the Collection's README and agent guide, by the board
+thing=<uuid>/thumbnail.png                            map preview of the Thing's cells, by the host
 thing=<uuid>/items.parquet                            optional item mirror, every file Item as one row
+thing=<uuid>/year=YYYY/catalog.json                   year Catalog, one child link per month, by the host
+thing=<uuid>/year=YYYY/month=MM/catalog.json          month Catalog, one item link per File Item, by the host
 thing=<uuid>/year=YYYY/month=MM/day=DD/<file>.parquet one uploaded file, at most 1 hour
 thing=<uuid>/year=YYYY/month=MM/day=DD/<file>.json    its Item, same name
 templates/<board>/<template sha256>.json              optional template mirror
 ```
+
+Each year and month Catalog has its own README.md and AGENTS.md beside it. [Portolan](#portolan) has the rules.
 
 Each child link href is `./thing=<uuid>/collection.json`, with the `./` and the UUID in lower case, so every
 catalog host writes the same link.
@@ -103,12 +109,13 @@ A reader can then query every file of a Thing in one call without walking Items.
 | `partition:scheme` | `hive` |
 | `partition:strategy` | `temporal` |
 | `partition:keys` | `year`, `month` and `day`, in that order, each `int32`, the UTC date of the rotation window, with the description `UTC <key> of the file window, zero padded on disk` |
-| `partition:glob` | `s3://walkthru-earth/opensensor-space/thing=<uuid>/year=*/month=*/day=*/*.parquet` |
+| `partition:glob` | `s3://walkthru-earth/opensensor-space/thing=<uuid>/year=*/month=*/day=*/*.parquet`, its scheme and bucket from the [upload target](#upload-targets) |
 
 Partition values are written zero padded, `year=2026/month=09/day=05`, so paths sort by date.
 They are read as `int32`. A reader that infers types sees `09` as text, so it MUST cast the keys.
-The glob uses the S3 scheme because a glob needs listing, which plain HTTPS does not give.
-The bucket and prefix come from the owner's upload target. In the example the S3 endpoint is `https://data.source.coop`.
+The glob uses a listable scheme, `s3`, `gs` or `az`, because a glob needs listing, which plain HTTPS does not give.
+The scheme, bucket and prefix come from the owner's upload target, see [Upload targets](#upload-targets).
+A store that is not Amazon S3 names its endpoint in `storage:schemes`, so a reader knows where `s3://<bucket>` lives.
 `partition:file_count` is left out, because new files keep landing.
 `thing` is not a key of one Thing, since it is fixed for the whole Collection.
 A query across Things globs `thing=*/year=*/month=*/day=*/*.parquet` from the catalog root.
@@ -144,11 +151,15 @@ Each document has one writer. Firmware [DR 0001](https://github.com/walkthru-ear
 | --- | --- | --- |
 | File Item | The board | At file close, as the sidecar `<file>.json`, only for dated `data_HHMM_` files |
 | Thing Collection | The board | From its upload ledger and owner config, after each upload |
-| Root Catalog | The catalog host's publish job | When a Thing joins or leaves the catalog |
+| Collection README.md and AGENTS.md | The board | With the Collection, rendered from it, see [Portolan](#portolan) |
+| Root Catalog, its README.md and AGENTS.md | The catalog host's publish job | When a Thing joins or leaves the catalog |
+| Year and month Catalogs, their README.md and AGENTS.md | The catalog host | After each upload, from the File Items in the store |
+| Thing thumbnail | The catalog host | When the Thing's cells change |
 | `items.parquet` | The catalog host | Optional, rebuilt from the Item JSON |
 
-The board writes `collection.json` and every `<file>.json` and never reads the bucket.
-The catalog host writes only `catalog.json` and `thing=<uuid>/items.parquet`. It never edits a board document.
+The board writes `collection.json`, its README.md and AGENTS.md and every `<file>.json` and never reads the bucket.
+The catalog host writes only the root files, the year and month Catalogs with their README.md and AGENTS.md,
+`thing=<uuid>/thumbnail.png` and `thing=<uuid>/items.parquet`. It never edits a board document.
 
 The phone app and an indexer transport and validate these documents.
 They MAY rebuild a File Item or a Thing Collection from the files, the footers, the templates and the owner config.
@@ -160,7 +171,8 @@ When the phone uploads a board's file after a BLE or LAN sync, the file and its 
 but the Collection does not list it in its extent until the board learns of that upload. Telling the board is future work.
 
 The File Item travels with its Parquet file, so the data `href` is relative, `./<file>.parquet`.
-Its links are relative too. `root` is `../../../../catalog.json`, and `parent` and `collection` are `../../../collection.json`.
+Its links are relative too. `root` is `../../../../catalog.json`, `parent` is `../catalog.json`, the month Catalog,
+and `collection` is `../../../collection.json`.
 A standalone owner bucket with no catalog host MAY use the Thing Collection as its root, and `root` links then point at it.
 
 The board fills the Thing Collection from four sources.
@@ -169,14 +181,14 @@ The board fills the Thing Collection from four sources.
 | --- | --- |
 | Template | `item_assets.data` columns with their display hints, `table:primary_datetime`, `table:primary_geometry`, `keywords`, `instruments`, `opensensor:sample_interval_s`, `opensensor:primary`, `opensensor:scales`, the dictionary link |
 | Footer of the latest file | `id` from `thing.id`, `opensensor:mobility`, the template link `href` and `file:checksum` |
-| Upload ledger | `extent`, the union of uploaded Item boxes and the earliest uploaded `start_datetime` |
-| Owner config | `title`, `description`, `providers`, contacts, the bucket and prefix in `partition:glob`, column display hints, `opensensor:primary`, `opensensor:scales` |
+| Upload ledger | `extent`, the union of uploaded Item boxes and the earliest uploaded `start_datetime`, `updated`, the latest uploaded `end_datetime`, and the year child links |
+| Owner config | `title`, `description`, `providers`, contacts, the upload `target` that gives `partition:glob` and `storage:schemes`, `source_url` for the `via` link of a mirror, column display hints, `opensensor:primary`, `opensensor:scales` |
 
 The latest file is the one with the latest window start. A reboot or a firmware update can leave two files in one window,
 and their footers can name different templates. Then the one with the latest `end_datetime` wins,
 then the greater file name in byte order, so the board and an indexer take the same footer.
 The owner sets the owner config at setup, and the board stores it. Everything else is fixed by this profile.
-A board never shrinks `extent`. It keeps the ledger summary, the first start time and the union box, in NVS,
+A board never shrinks `extent`. It keeps the ledger summary, the first start time, the latest end time and the union box, in NVS,
 so an SD card swap or a lost ledger file does not reset it.
 
 ### Canonical form
@@ -214,12 +226,20 @@ Every rule fits an ESP32-S3. Each needs one pass over the rows, sums in doubles 
 | `valid_percent` | 100 × counted rows ÷ `table:row_count`, rounded to 2 decimals. A column with no counted row has only `valid_percent` `0` |
 | Rounding | Half away from zero, sign(v) × floor(\|v\| × 100 + 0.5) ÷ 100 in doubles, each operation rounded on its own with no fused multiply add. C and Kotlin Native builds use `-ffp-contract=off` |
 | Item `stac_extensions` | Table, File, Grid for a fixed Thing only, Anonymized Location, the OpenSensor extension, this profile, in that order |
-| Item `links` | `root`, `parent`, `collection`, in that order, each with type `application/json` |
-| Item data asset | `href`, `type` `application/vnd.apache.parquet`, `roles` `["data"]`, `file:size`, `file:checksum`, `table:row_count` and the statistics |
+| Item `links` | `root`, `parent` to `../catalog.json`, `collection`, in that order, each with type `application/json` |
+| Item data asset | `href`, `type` `application/vnd.apache.parquet`, `roles` `["data"]`, `title` `Parquet data file`, `description` `One rotation window of the Thing samples, one row per sample, with a native GEOMETRY point column.`, `file:size`, `file:checksum`, `table:row_count` and the statistics |
 | Item properties | `datetime`, `start_datetime`, `end_datetime`, `opensensor:mobility`, `opensensor:sample_interval_s`, `grid:code` for a fixed Thing, `anon:size`, `anon:warning` |
 | Geometry | The steps in [File Item](#file-item). H3 C 4.5.0 is the reference, the version the firmware vendors and h3-js 4.5.0 wraps |
-| Collection `stac_extensions` | Table, CF, Classification, File, Partition, Contacts when the owner gives a contact, the OpenSensor extension, this profile, in that order |
-| Collection `links` | `root`, `parent`, the dictionary `describedby`, the template `describedby` titled `Board template`, `license`, in that order |
+| Collection `stac_extensions` | Table, CF, Classification, File, Partition, Storage v2.0.0 when the target has a scheme, Contacts when the owner gives a contact, Portolan v0.3.0, the OpenSensor extension, this profile, in that order |
+| Collection `title` and `description` | The owner's, else the template `title` and `A <mobility> Thing, <template title>. Each Item is one Parquet file of <interval> second samples.` |
+| Collection `providers` | The owner's providers in the owner's order, with the one `host` provider moved last |
+| Collection `updated` | The latest uploaded `end_datetime`, compared as int64 microseconds |
+| Collection `links` | `root`, `parent`, the README `describedby`, `agents`, the dictionary `describedby`, the template `describedby` titled `Board template`, `via` for a mirror, `license`, then one `child` per UTC year, in that order |
+| Collection README and agent links | `{"rel": "describedby", "href": "./README.md", "type": "text/markdown", "title": "README"}` and `{"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown", "title": "Guide for AI agents"}` |
+| Collection `via` link | Only for a mirror, `href` the owner's `source_url`, type `text/html`, title `Thing source` |
+| Collection `child` links | `./year=YYYY/catalog.json`, type `application/json`, title `Files of YYYY`, one per year from the `extent` start to `updated` |
+| Collection `assets` | `thumbnail` with `href` `./thumbnail.png`, type `image/png`, roles `["thumbnail"]`, title `Map preview`, description `The H3 cells of the Thing, drawn by the catalog host.` |
+| Collection `storage:schemes` | One entry named `upload`, see [Upload targets](#upload-targets). Left out for Google Cloud Storage |
 | Collection `extent` | One `bbox` from the ledger and one interval from the ledger start to `null`. The ledger start is the earliest instant, compared as int64 microseconds, never as text |
 | Collection `license` | `CC-BY-4.0` |
 | Collection `root` and `parent` links | `href` `../catalog.json`, type `application/json` |
@@ -256,10 +276,114 @@ A null or zero `h3_cell_id` is not located.
 | `opensensor:primary`, when set, names a column | MUST |
 | A scale whose id is in the [scale registry](registry/scales.json) equals that registry entry | MUST |
 | `root`, `parent` and `child` links are relative | MUST |
-| No `item` links. Items are found by the partition glob, by listing or through `items.parquet` | SHOULD |
+| No `item` links on the Collection. The month Catalogs link each Item, and readers also use the glob or `items.parquet` | SHOULD |
+| The rules in [Portolan](#portolan) hold | MUST |
 | `extent.spatial` covers every published Item `bbox` | MUST |
 | `extent.temporal` starts at the first published `start_datetime` and ends `null` while the Thing publishes | MUST |
 | `extent` never shrinks | MUST |
+
+## Portolan
+
+A store that holds Things is a [Portolan](https://github.com/portolan-sdi/portolan-spec) catalog, so Portolan tools,
+browsers and AI agents can read it with no OpenSensor knowledge.
+Every Catalog and Collection lists `https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json` in `stac_extensions`.
+File Items inherit it from their Collection.
+Version 0.3.0 is the newest published Portolan schema and the one the rashid 0.4.0 validator applies.
+The v0.4.0 draft has the same rules and no published schema yet, so this profile moves to it once it is published.
+
+| Rule | Level |
+| --- | --- |
+| Every Catalog and Collection has a non-empty `title` and `description` | MUST |
+| Every Catalog and Collection links its README.md and AGENTS.md as in [README.md and AGENTS.md](#readmemd-and-agentsmd) | MUST |
+| Every `child` and `item` link has a `title`. Item links have type `application/geo+json` | MUST |
+| `license` is an SPDX identifier, never `proprietary` or `other` | MUST |
+| Exactly one provider has the `host` role, listed last, with a `url` or an `email` | MUST |
+| A mirror has a `via` link of type `text/html` to an https source, see [Providers and mirrors](#providers-and-mirrors) | MUST |
+| The Collection has `updated` and a `thumbnail` asset of type `image/png`, `image/jpeg` or `image/webp` | MUST |
+| `partition:glob` is an absolute `s3`, `gs` or `az` URL, never a relative path or an https URL | MUST |
+| An `s3` glob has an `aws-s3` or `custom-s3` scheme for its bucket in `storage:schemes`, an `az` glob an `ms-azure` scheme for its container | MUST |
+| The Storage extension v2.0.0 is listed exactly when `storage:schemes` is set | MUST |
+| Every File Item is linked by an `item` link of its month Catalog | MUST |
+
+### Upload targets
+
+The owner config `target` names where the board uploads. It holds no secret.
+Access keys, session tokens, source.coop keys and SAS tokens stay on the device and never reach a published file.
+
+| `kind` | `flavor` | Owner fields | `partition:glob` starts | `storage:schemes.upload` |
+| --- | --- | --- | --- | --- |
+| `s3` | `aws` | `bucket`, `region`, `prefix` | `s3://<bucket>/<prefix>/` | `type` `aws-s3`, `platform` `https://{bucket}.s3.{region}.amazonaws.com`, `bucket`, `region`, `title` `Amazon S3` |
+| `s3` | `generic` | `bucket`, `endpoint`, `region` when the store needs one, `prefix` | `s3://<bucket>/<prefix>/` | `type` `custom-s3`, `platform` the endpoint, `bucket`, `region` when given, `title` `S3 compatible object storage` |
+| `s3` | `gcs` | `bucket`, `prefix` | `gs://<bucket>/<prefix>/` | None, and the Storage extension is left out |
+| `sourcecoop` | | `account`, `product`, `prefix` | `s3://<account>/<product>/<prefix>/` | `type` `custom-s3`, `platform` `https://data.source.coop`, `bucket` the account, `region` `us-west-2`, `title` `Source Cooperative` |
+| `azure_sas` | | `account`, `container`, `prefix` | `az://<container>/<prefix>/` | `type` `ms-azure`, `platform` `https://{account}.blob.core.windows.net`, `account`, `container`, `title` `Azure Blob Storage` |
+
+`prefix` is optional. It is slash separated segments of letters, digits, dots, hyphens and underscores, with no empty segment.
+The glob always continues with `thing=<uuid>/year=*/month=*/day=*/*.parquet`.
+A generic `endpoint` is `http` or `https` with a host and an optional port and no path, such as `http://minio.local:9000`.
+It starts with `{bucket}.` for a store that only serves virtual host style.
+The generic flavor covers MinIO, RustFS, Ceph, Cloudflare R2 and other S3 compatible stores.
+Source Cooperative serves objects path style at `https://data.source.coop/<account>/<product>/`, so the account is the bucket.
+A target the board cannot map gives no Collection, and the board reports it at setup.
+
+### README.md and AGENTS.md
+
+Each Catalog and Collection has a README.md for people and an AGENTS.md for AI agents in its own folder.
+They are plain Markdown with no HTML, in UTF-8.
+The board renders the Collection pair from its Collection each time it writes it and uploads the three files together.
+The catalog host renders the pair of each Catalog it writes.
+[scripts/portolan.mjs](scripts/portolan.mjs) holds the reference renderers. Another writer MAY word the text differently,
+but it MUST keep the sections below as level 2 headings in this order. More sections MAY follow them.
+The files never hold a secret, a Wi-Fi name, a device PIN or a position finer than the H3 cell.
+
+| File | Writer | Link from its document | Required content |
+| --- | --- | --- | --- |
+| Collection README.md | The board | `describedby`, `./README.md`, type `text/markdown`, title `README` | First line `# <title>`. Sections `Data`, `Columns`, `Reading`, `License`, `Provenance`. The glob in a code span, every column name in a code span, the license identifier |
+| Collection AGENTS.md | The board | `agents`, `./AGENTS.md`, type `text/markdown`, title `Guide for AI agents` | A level 1 heading. Sections `Access`, `Schema`, `Quality`, `Queries`, `Related`. The glob in a code span, `hive_types` and `union_by_name` |
+| Catalog README.md | The catalog host | The same `describedby` link | First line `# <title>`. Sections `Contents`, `License`, `Provenance` |
+| Catalog AGENTS.md | The catalog host | The same `agents` link | A level 1 heading. Sections `Access`, `Layout` |
+
+The README `Reading` section and the AGENTS `Queries` section give a DuckDB query for the target.
+It sets an anonymous secret for the store when DuckDB needs one, then reads the glob with `hive_types` and `union_by_name`.
+
+### Providers and mirrors
+
+Portolan calls a Collection a mirror when no `producer` provider has the host's name, compared trimmed and case folded.
+A Thing whose owner also hosts the bucket lists one provider with the roles `producer`, `licensor` and `host` and is official.
+A Thing uploaded to a host such as Walkthru.Earth or a community network is a mirror.
+A mirror MUST link its source with `via`, so the owner config then MUST give `source_url`, an https page about the Thing.
+A board with no `source_url` for a mirror publishes no Collection and reports it at setup.
+An official Collection has no `via` link. Every Collection carries `updated`, which Portolan asks of a mirror.
+
+### Catalog host documents
+
+The catalog host runs after uploads, reads the File Items in the store and writes the documents below.
+It never edits a board document. The board names `thumbnail.png` and the year Catalogs before the host has written them,
+so a store is complete only after the host has run.
+
+| Document | `id` | `title` | Links after `root`, `parent`, README and `agents` |
+| --- | --- | --- | --- |
+| Root Catalog | The host's | The host's | One `child` per Thing, `./thing=<uuid>/collection.json`, titled with the Collection title, then `license` |
+| Year Catalog | `<uuid>-YYYY` | `<Collection title>, YYYY` | One `child` per month with a File Item, `./month=MM/catalog.json`, type `application/json`, titled `<Month> YYYY` |
+| Month Catalog | `<uuid>-YYYY-MM` | `<Collection title>, <Month> YYYY` | One `item` per File Item, `./day=DD/<file>.json`, type `application/geo+json`, titled `<D> <Month> YYYY, window from HH:MM UTC`, sorted by href |
+
+The root Catalog `root` is `./catalog.json` and it has no `parent`. It carries `updated`, the latest Collection `updated`.
+A year Catalog has `root` `../../catalog.json` and `parent` `../collection.json`.
+A month Catalog has `root` `../../../catalog.json` and `parent` `../catalog.json`.
+Each lists the Portolan schema in `stac_extensions` and has a description.
+The thumbnail is a PNG of the union of the Thing's Item geometries.
+The Collection names it without `file:size` and `file:checksum`, since the board cannot know the bytes.
+Portolan reports that as a warning. A standalone owner bucket with no catalog host still needs these documents,
+so the owner runs the host tool on it.
+
+### Validation
+
+`npm run check-profile` rebuilds every file of `examples/` with [scripts/make-examples.mjs](scripts/make-examples.mjs),
+checks every README.md and AGENTS.md, builds a Collection for each upload target and rejects broken Portolan documents.
+The examples were also checked with the Portolan validator rashid 0.4.0 at commit `382f355`, which applies profile v0.3.0.
+It reports no error. It warns that a Thing id, a UUID, can start with a digit and that the thumbnail has no size or checksum.
+With the golden Parquet files beside their Items it adds warnings for the missing bbox covering column
+and for columns with no description, and still no error.
 
 ## Columns
 
@@ -398,7 +522,8 @@ and is found only by listing the partition.
 | `start_datetime` and `end_datetime` are the smallest and largest `event_time_utc_us`, `datetime` is `null` | MUST |
 | `assets.data` is the Parquet file with role `data` and `table:row_count` | MUST |
 | `assets.data` `href` is relative, `./<file>.parquet` | MUST |
-| `root`, `parent` and `collection` links are relative | MUST |
+| `root`, `parent` and `collection` links are relative, and `parent` is the month Catalog `../catalog.json` | MUST |
+| `assets.data` has a `title` and a `description` | MUST |
 | `assets.data` carries `file:size` and a SHA-256 multihash `file:checksum` of the uploaded bytes, with File v2.1.0 listed | MUST |
 | `opensensor:sample_interval_s` is the footer `sample_interval_ms` ÷ 1000 | MUST |
 | Measurement columns carry core `statistics` for the file, as in [Canonical form](#canonical-form) | MUST |
@@ -654,13 +779,20 @@ It also refuses a catalog id that lists keys, a board's own id with no `label` a
 The examples describe three real boards with the templates their firmware generates, copied byte for byte.
 A fixed M5Stack CoreS3 in Accra, a moving Waveshare ESP32-S3 SIM7670G in Cairo,
 and a fixed ELECROW CrowPanel e-paper with a Sensirion SEN63C in Accra, whose owner config sets display hints.
+Each Thing uploads to another kind of store, Source Cooperative, Amazon S3 and Azure Blob Storage.
+They share one root Catalog here to keep the example small. In a real store the host writes one root per bucket.
 
 | File | Layer |
 | --- | --- |
 | [templates/m5stack-cores3/3b4d8500….json](templates/m5stack-cores3/3b4d8500a19f42c6743b0f7d725276c96ca14a0c249f613048603afbc3cfaff9.json) | CoreS3 template, `cores3-telemetry-v6`, 81 columns |
 | [templates/waveshare-esp32-s3-sim7670g/a8605aaf….json](templates/waveshare-esp32-s3-sim7670g/a8605aafb6f76b794e9e7fb32927be6d203afeeb14527206c0e49c1eb0436809.json) | Waveshare template, `waveshare-sim7670g-telemetry-v6`, 62 columns |
 | [templates/elecrow-crowpanel-epaper-42/e7279c4e….json](templates/elecrow-crowpanel-epaper-42/e7279c4edbe87071e4a51889124a43d7ffcd1977c79c8575887ae35bdee10903.json) | CrowPanel template, `crowpanel-epaper-telemetry-v1`, 39 columns |
-| [examples/catalog.json](examples/catalog.json) | Root Catalog |
+| [examples/catalog.json](examples/catalog.json), [README.md](examples/README.md), [AGENTS.md](examples/AGENTS.md) | Root Catalog of the catalog host with its README and agent guide |
+| [examples/thing=3f2b9c1e…/README.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/README.md) | README of the fixed Thing on Source Cooperative, a mirror hosted by Walkthru.Earth |
+| [examples/thing=3f2b9c1e…/AGENTS.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/AGENTS.md) | Its guide for AI agents |
+| [examples/thing=3f2b9c1e…/year=2026/month=10/catalog.json](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=2026/month=10/catalog.json) | Month Catalog that links its File Items |
+| [examples/thing=7c1e4b9a…/README.md](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/README.md) | README of the moving Thing in the owner's own Amazon S3 bucket, official |
+| [examples/thing=b4d9e2a7…/README.md](examples/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/README.md) | README of the CrowPanel Thing in Azure Blob Storage, a mirror hosted by a community network |
 | [examples/thing=3f2b9c1e…/collection.json](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/collection.json) | Fixed Thing Collection |
 | [examples/thing=3f2b9c1e…/…/data_1300_….json](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=2026/month=10/day=24/data_1300_0f3a9c2e5b7d41e8a6c3f0b2d9e4a713_2881-2970-0.json) | Fixed File Item, one 900 s window |
 | [examples/thing=7c1e4b9a…/collection.json](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/collection.json) | Moving Thing Collection |
@@ -672,11 +804,12 @@ and a fixed ELECROW CrowPanel e-paper with a Sensirion SEN63C in Accra, whose ow
 | [footers/elecrow-crowpanel-epaper-42.json](footers/elecrow-crowpanel-epaper-42.json) | CrowPanel footer of its Item's file |
 | [footers/](footers) `*.geo.json` | GeoParquet `geo` keys of the same files |
 | [registry/](registry) | Property and scale registries every template is checked against |
-| [fixtures/](fixtures) | The rows of each example file and each Thing's owner config, the input of the rebuild |
+| [fixtures/](fixtures) | The rows of each example file, each Thing's owner config with its upload target and the host config, the input of the rebuild |
 
 `npm run check-profile` validates all of them.
 It rebuilds each Item and Collection with [scripts/canonical.mjs](scripts/canonical.mjs) and compares them with the examples.
 It checks the file name, HHMM and partition against the rotation window, the cells and the location columns of the rows,
 the Catalog child links, each footer and `geo` key against its template, Collection and rows,
 every template column against the property registry,
+that every Portolan file is what the board or the host writes, as in [Validation](#validation),
 and that broken documents fail, such as a resolution 7 cell, an absolute `href`, a closed temporal interval or a footer of another template.

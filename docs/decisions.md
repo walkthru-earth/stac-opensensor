@@ -1,11 +1,12 @@
 # Decisions
 
 This file is the decision register for the OpenSensor spec.
-It lists what was decided, what was replaced and what is still open, as of 2026-11-17.
+It lists what was decided, what was replaced and what is still open, as of 2026-12-17.
 New decisions go at the top of the first table.
 
 Three sources feed it.
 
+- The owner decisions of 2026-12-17, id `OD-2026-12-17-1`.
 - The owner decisions of 2026-11-17, id `OD-2026-11-17-1`.
 - The owner decisions of 2026-11-04, ids `OD-2026-11-04-A` to `D`.
 - The ecosystem bridge, the cross repo log kept by the coordinators in `.handoff/ecosystem-bridge.md`.
@@ -24,6 +25,12 @@ Status words mean the following.
 | superseded | Replaced by the row named in the note. |
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
+
+## Owner decisions of 2026-12-17
+
+| Id | Decision | Status |
+| --- | --- | --- |
+| OD-2026-12-17-1 | Upload is mandatory and works with any object storage, Amazon S3, S3 compatible stores on premises or in the cloud, Google Cloud Storage, Azure Blob Storage and Source Cooperative. What lands in the store is a ready to use STAC and Portolan catalog with complete metadata for people and AI agents. The board writes its Parquet files, File Items, Thing Collection and the Collection README.md and AGENTS.md. A catalog host tool writes the root Catalog, the year and month Catalogs, their README.md and AGENTS.md and the thumbnail. The Collection pins Portolan v0.3.0, the newest published schema. See [Portolan](../PROFILE.md#portolan). | decided, ships as v0.2.0 |
 
 ## Owner decisions of 2026-11-17
 
@@ -158,3 +165,6 @@ These rows were rebuilt from issues and decision records, not from the bridge. T
 | Compactor host, public tier and partition grain | DR0002 | owner |
 | Should the app warn when its phone fix is far from the configured cell | Q37 part 7 | owner |
 | How the board learns of a file the phone uploaded after a BLE or LAN sync, so the Collection lists it | OD-D | firmware and mobile |
+| Move the Portolan schema from v0.3.0 to v0.4.0 once portolan-sdi publishes it. The rules are the same | OD-2026-12-17-1 | spec |
+| Whether the board should draw the thumbnail itself, so the Collection can carry its `file:size` and `file:checksum` | OD-2026-12-17-1 | firmware, then spec |
+| Column `description` values for every template column, which Portolan asks for on the data pass | OD-2026-12-17-1 | firmware, then spec |

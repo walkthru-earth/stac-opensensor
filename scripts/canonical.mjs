@@ -15,6 +15,10 @@ export const EXT = {
   anon: 'https://stac-extensions.github.io/anonymized-location/v1.0.0/schema.json',
   contacts: 'https://stac-extensions.github.io/contacts/v0.1.1/schema.json',
   partition: 'https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json',
+  storage: 'https://stac-extensions.github.io/storage/v2.0.0/schema.json',
+  // The newest published Portolan schema, and the one rashid 0.4.0 applies. The v0.4.0 draft on portolan-spec main
+  // has the same rules but no published schema yet.
+  portolan: 'https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json',
   opensensor: `${BASE}schema.json`,
   profile: `${BASE}profile.json`,
 };
@@ -23,6 +27,9 @@ export const WARNING = {
   fixed: 'The geometry is the H3 cell chosen by the owner, not the device position.',
   moving: 'The geometry is the H3 cells the device visited, not its track.',
 };
+// The title and description of the Item data asset, the same for every file.
+export const DATA_TITLE = 'Parquet data file';
+export const DATA_DESCRIPTION = 'One rotation window of the Thing samples, one row per sample, with a native GEOMETRY point column.';
 const NUMERIC = new Set(['int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32', 'uint64', 'float', 'double']);
 const INTEGER = new Set(['int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32', 'uint64']);
 const MEASUREMENT = new Set(['physicalMeasurement', 'modelResult']);
@@ -178,6 +185,8 @@ export const buildItem = ({ file, rows, footer, template }) => {
     href: `./${id}.parquet`,
     type: 'application/vnd.apache.parquet',
     roles: ['data'],
+    title: DATA_TITLE,
+    description: DATA_DESCRIPTION,
     'file:size': file.size,
     'file:checksum': `1220${file.sha256}`,
     'table:row_count': times.length,
@@ -198,7 +207,7 @@ export const buildItem = ({ file, rows, footer, template }) => {
       properties,
       links: [
         { rel: 'root', href: '../../../../catalog.json', type: 'application/json' },
-        { rel: 'parent', href: '../../../collection.json', type: 'application/json' },
+        { rel: 'parent', href: '../catalog.json', type: 'application/json' },
         { rel: 'collection', href: '../../../collection.json', type: 'application/json' },
       ],
       assets: { data },
@@ -207,9 +216,110 @@ export const buildItem = ({ file, rows, footer, template }) => {
   };
 };
 
+// The upload target of the owner config, as the Collection publishes it. Returns the partition glob and the Storage
+// extension schemes, or { error }.
+// kind s3 with flavor aws, generic or gcs, sourcecoop, or azure_sas. No secret is ever part of the target.
+export const SOURCE_COOP = { platform: 'https://data.source.coop', region: 'us-west-2' };
+const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const ENDPOINT = /^https?:\/\/(\{bucket\}\.)?[a-z0-9.-]+(:[0-9]{1,5})?$/;
+export const targetOf = (target, thing) => {
+  if (!target || typeof target !== 'object') return { error: 'no upload target' };
+  const prefix = target.prefix ?? '';
+  if (typeof prefix !== 'string' || (prefix !== '' && !prefix.split('/').every((p) => SEGMENT.test(p)))) {
+    return { error: 'prefix is not empty or slash separated segments with no leading, trailing or double slash' };
+  }
+  const path = [prefix, `thing=${thing}`].filter((p) => p !== '').join('/');
+  const tail = `${path}/year=*/month=*/day=*/*.parquet`;
+  const { kind, flavor } = target;
+  if (kind === 's3' && flavor === 'aws') {
+    if (!BUCKET.test(target.bucket ?? '') || !/^[a-z0-9-]+$/.test(target.region ?? '')) {
+      return { error: 'an aws target needs a bucket and a region' };
+    }
+    return {
+      glob: `s3://${target.bucket}/${tail}`,
+      schemes: { upload: { type: 'aws-s3', platform: 'https://{bucket}.s3.{region}.amazonaws.com', bucket: target.bucket,
+        region: target.region, title: 'Amazon S3' } },
+    };
+  }
+  if (kind === 's3' && flavor === 'generic') {
+    if (!BUCKET.test(target.bucket ?? '') || !ENDPOINT.test(target.endpoint ?? '')) {
+      return { error: 'a generic S3 target needs a bucket and an http or https endpoint with no path' };
+    }
+    return {
+      glob: `s3://${target.bucket}/${tail}`,
+      schemes: { upload: { type: 'custom-s3', platform: target.endpoint, bucket: target.bucket,
+        ...(target.region ? { region: target.region } : {}), title: 'S3 compatible object storage' } },
+    };
+  }
+  if (kind === 's3' && flavor === 'gcs') {
+    if (!BUCKET.test(target.bucket ?? '')) return { error: 'a gcs target needs a bucket' };
+    return {
+      glob: `gs://${target.bucket}/${tail}`,
+      schemes: undefined,
+    };
+  }
+  if (kind === 'sourcecoop') {
+    if (!SEGMENT.test(target.account ?? '') || !SEGMENT.test(target.product ?? '')) {
+      return { error: 'a sourcecoop target needs an account and a product' };
+    }
+    const where = `${target.product}/${path}`;
+    return {
+      glob: `s3://${target.account}/${where}/year=*/month=*/day=*/*.parquet`,
+      schemes: { upload: { type: 'custom-s3', platform: SOURCE_COOP.platform, bucket: target.account,
+        region: SOURCE_COOP.region, title: 'Source Cooperative' } },
+    };
+  }
+  if (kind === 'azure_sas') {
+    if (!/^[a-z0-9]{3,24}$/.test(target.account ?? '') || !/^[a-z0-9](?!.*--)[a-z0-9-]{1,61}[a-z0-9]$/.test(target.container ?? '')) {
+      return { error: 'an azure_sas target needs a storage account and a container' };
+    }
+    return {
+      glob: `az://${target.container}/${tail}`,
+      schemes: { upload: { type: 'ms-azure', platform: 'https://{account}.blob.core.windows.net', account: target.account,
+        container: target.container, title: 'Azure Blob Storage' } },
+    };
+  }
+  return { error: `unknown target kind ${kind}${flavor ? ` and flavor ${flavor}` : ''}` };
+};
+
+// The owner's providers with the one host listed last, as Portolan asks. Other providers keep the owner's order.
+export const providersOf = (providers) => [
+  ...providers.filter((p) => !p.roles?.includes('host')),
+  ...providers.filter((p) => p.roles?.includes('host')),
+];
+
+// A Collection is a Portolan mirror when no producer has the host's name, compared trimmed and case folded.
+const nameKey = (provider) => (typeof provider?.name === 'string' ? provider.name.trim().toLowerCase() : undefined);
+export const isMirror = (providers) => {
+  const hosts = providers.filter((p) => p.roles?.includes('host'));
+  return hosts.length === 1 && !providers.some((p) => p.roles?.includes('producer') && nameKey(p) === nameKey(hosts[0]));
+};
+
+// The title and description when the owner gives none. Both are never empty, as Portolan asks.
+export const titleOf = (owner, template) => (owner.title?.trim() ? owner.title : template.title);
+export const descriptionOf = (owner, template, mobility) => (owner.description?.trim() ? owner.description
+  : `A ${mobility} Thing, ${template.title}. Each Item is one Parquet file of ${template['opensensor:sample_interval_s']} second samples.`);
+
+// One child link per UTC year from the year of the extent start through the year of updated.
+// The catalog host writes year=YYYY/catalog.json for each, see Catalog layout in PROFILE.md.
+export const yearsOf = (start, updated) => {
+  const from = new Date(microsOf(start) / 1000).getUTCFullYear();
+  const to = new Date(microsOf(updated) / 1000).getUTCFullYear();
+  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+};
+
 // Builds the Thing Collection from the template, the footer of latestFile, the owner config and the ledger summary.
-// ledger is { start, bbox }, the earliest uploaded start_datetime and the union of uploaded Item boxes.
+// ledger is { start, end, bbox }, the earliest uploaded start_datetime, the latest uploaded end_datetime and the
+// union of uploaded Item boxes. Returns undefined when the owner config has no valid upload target, or when the
+// Collection is a Portolan mirror and the owner config has no https source_url for its via link.
 export const buildCollection = ({ template, footer, owner, ledger }) => {
+  const thing = footer.thing.id;
+  const target = targetOf(owner.target, thing);
+  if (target.error) return undefined;
+  const providers = providersOf(owner.providers);
+  const mirror = isMirror(providers);
+  if (mirror && !/^https:\/\/[^/?#]+/.test(owner.source_url ?? '')) return undefined;
   const columns = template.item_assets.data['table:columns'].map((column) => {
     const extra = owner.columns?.[column.name];
     return extra ? { ...column, ...extra } : column;
@@ -223,15 +333,17 @@ export const buildCollection = ({ template, footer, owner, ledger }) => {
     type: 'Collection',
     stac_version: '1.1.0',
     stac_extensions: [EXT.table, EXT.cf, EXT.classification, EXT.file, EXT.partition,
-      ...(owner.contacts ? [EXT.contacts] : []), EXT.opensensor, EXT.profile],
-    id: footer.thing.id,
-    title: owner.title,
-    description: owner.description,
+      ...(target.schemes ? [EXT.storage] : []), ...(owner.contacts ? [EXT.contacts] : []), EXT.portolan,
+      EXT.opensensor, EXT.profile],
+    id: thing,
+    title: titleOf(owner, template),
+    description: descriptionOf(owner, template, footer.thing.mobility),
     license: 'CC-BY-4.0',
     keywords: template.keywords,
     instruments: template.instruments,
-    providers: owner.providers,
+    providers,
     ...(owner.contacts ? { contacts: owner.contacts } : {}),
+    updated: ledger.end,
     extent: {
       spatial: { bbox: [ledger.bbox] },
       temporal: { interval: [[ledger.start, null]] },
@@ -246,12 +358,16 @@ export const buildCollection = ({ template, footer, owner, ledger }) => {
       type: 'int32',
       description: `UTC ${name} of the file window, zero padded on disk`,
     })),
-    'partition:glob': `s3://${owner.prefix}/thing=${footer.thing.id}/year=*/month=*/day=*/*.parquet`,
+    'partition:glob': target.glob,
+    ...(target.schemes ? { 'storage:schemes': target.schemes } : {}),
     ...(used.length > 0 ? { 'opensensor:scales': scales } : {}),
+    assets: { thumbnail: THUMBNAIL },
     item_assets: { data: { ...template.item_assets.data, 'table:columns': columns } },
     links: [
       { rel: 'root', href: '../catalog.json', type: 'application/json' },
       { rel: 'parent', href: '../catalog.json', type: 'application/json' },
+      README_LINK,
+      AGENTS_LINK,
       template.links.find((l) => l.rel === 'describedby' && l.type === 'text/plain'),
       {
         rel: 'describedby',
@@ -260,10 +376,26 @@ export const buildCollection = ({ template, footer, owner, ledger }) => {
         title: 'Board template',
         'file:checksum': `1220${footer.template.sha256}`,
       },
-      { rel: 'license', href: 'https://creativecommons.org/licenses/by/4.0/', type: 'text/html', title: 'CC BY 4.0' },
+      ...(mirror ? [{ rel: 'via', href: owner.source_url, type: 'text/html', title: 'Thing source' }] : []),
+      LICENSE_LINK,
+      ...yearsOf(ledger.start, ledger.end).map((year) => ({
+        rel: 'child', href: `./year=${year}/catalog.json`, type: 'application/json', title: `Files of ${year}`,
+      })),
     ],
   };
   return collection;
+};
+
+// The links and the asset every Thing Collection carries the same way.
+export const README_LINK = { rel: 'describedby', href: './README.md', type: 'text/markdown', title: 'README' };
+export const AGENTS_LINK = { rel: 'agents', href: './AGENTS.md', type: 'text/markdown', title: 'Guide for AI agents' };
+export const LICENSE_LINK = { rel: 'license', href: 'https://creativecommons.org/licenses/by/4.0/', type: 'text/html', title: 'CC BY 4.0' };
+export const THUMBNAIL = {
+  href: './thumbnail.png',
+  type: 'image/png',
+  roles: ['thumbnail'],
+  title: 'Map preview',
+  description: 'The H3 cells of the Thing, drawn by the catalog host.',
 };
 
 // Lists where two documents differ under the canonical rules. Key order does not matter, array order does.

@@ -1,0 +1,40 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
+  "id": "b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54-2026-11",
+  "title": "Ridge air and CO2 sensor, November 2026",
+  "description": "File Items of Ridge air and CO2 sensor from November 2026 UTC, one item link per uploaded file.",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Guide for AI agents"
+    },
+    {
+      "rel": "item",
+      "href": "./day=14/data_0900_c81d4e2f9a3b47d6b0e5f1a2c7d93e48_1-90-0.json",
+      "type": "application/geo+json",
+      "title": "14 November 2026, window from 09:00 UTC"
+    }
+  ]
+}

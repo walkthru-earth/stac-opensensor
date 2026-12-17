@@ -357,6 +357,66 @@ export const itemErrors = (file, doc) => {
   if (before(doc.properties?.end_datetime, doc.properties?.start_datetime)) {
     errors.push('end_datetime is before start_datetime');
   }
+  // The month Catalog of the host is the parent, so Portolan finds an item link to every Item.
+  for (const [rel, href] of Object.entries(ITEM_LINKS)) {
+    if (!doc.links.some((l) => l.rel === rel && l.href === href)) errors.push(`${rel} link is not ${href}`);
+  }
+  return errors;
+};
+export const ITEM_LINKS = { root: '../../../../catalog.json', parent: '../catalog.json', collection: '../../../collection.json' };
+
+// The Portolan rules of a Thing Collection that the profile schema cannot hold. PROFILE.md, Portolan, has them.
+export const PORTOLAN = 'https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json';
+const STORAGE = 'https://stac-extensions.github.io/storage/v2.0.0/schema.json';
+const nameKey = (p) => (typeof p?.name === 'string' ? p.name.trim().toLowerCase() : undefined);
+export const portolanErrors = (doc) => {
+  const errors = [];
+  const providers = doc.providers ?? [];
+  const hosts = providers.filter((p) => p?.roles?.includes('host'));
+  if (hosts.length !== 1) errors.push(`${hosts.length} host providers, Portolan asks for exactly one`);
+  else if (providers.at(-1) !== hosts[0]) errors.push('the host provider is not the last provider');
+  const mirror = hosts.length === 1 && !providers.some((p) => p?.roles?.includes('producer') && nameKey(p) === nameKey(hosts[0]));
+  const via = (doc.links ?? []).filter((l) => l?.rel === 'via');
+  if (mirror && !via.some((l) => l.type === 'text/html' && /^https:\/\/[^/?#]+/.test(l.href ?? ''))) {
+    errors.push('a mirror, its host is no producer, has no https text/html via link to its source');
+  }
+  if (!mirror && via.length > 0) errors.push('a via link on a Collection whose host is a producer');
+  // The glob names a bucket or container that a storage:schemes entry describes, so a client knows the endpoint.
+  const glob = /^(s3|gs|az):\/\/([^/]+)\//.exec(doc['partition:glob'] ?? '');
+  const schemes = Object.values(doc['storage:schemes'] ?? {});
+  if (glob) {
+    const [, scheme, bucket] = glob;
+    const entry = schemes.find((s) => s?.bucket === bucket || s?.container === bucket);
+    if (scheme === 's3' && !['aws-s3', 'custom-s3'].includes(entry?.type)) {
+      errors.push(`no aws-s3 or custom-s3 storage:schemes entry for bucket ${bucket} of the s3 glob`);
+    } else if (scheme === 's3' && entry.type === 'custom-s3' && !/^https?:\/\/[^/]+$/.test(entry.platform ?? '')) {
+      errors.push('the custom-s3 platform is not an http or https endpoint with no path');
+    } else if (scheme === 's3' && entry.type === 'aws-s3' && !entry.region) {
+      errors.push('the aws-s3 storage:schemes entry has no region');
+    } else if (scheme === 'az' && (entry?.type !== 'ms-azure' || !/^[a-z0-9]{3,24}$/.test(entry.account ?? ''))) {
+      errors.push(`no ms-azure storage:schemes entry with an account for container ${bucket} of the az glob`);
+    } else if (scheme === 'gs' && entry) {
+      errors.push('a storage:schemes entry for a gs glob, Google Cloud Storage needs none');
+    }
+  }
+  if (schemes.length > 0 !== (doc.stac_extensions ?? []).includes(STORAGE)) {
+    errors.push('the Storage extension is declared exactly when storage:schemes is present');
+  }
+  // One child link per UTC year from the extent start to updated, to the year Catalog the host writes.
+  const start = doc.extent?.temporal?.interval?.[0]?.[0];
+  const years = (doc.links ?? []).filter((l) => l?.rel === 'child');
+  const from = Number(String(start).slice(0, 4));
+  const to = Number(String(doc.updated).slice(0, 4));
+  const want = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => `./year=${from + i}/catalog.json`);
+  if (JSON.stringify(years.map((l) => l.href)) !== JSON.stringify(want)) {
+    errors.push(`child links are not one ./year=YYYY/catalog.json per year from ${from} to ${to}`);
+  }
+  for (const link of years) {
+    if (link.type !== 'application/json' || typeof link.title !== 'string' || link.title === '') {
+      errors.push(`child link ${link.href} has no application/json type or no title`);
+    }
+  }
+  if (before(doc.updated, start)) errors.push('updated is before the extent start');
   return errors;
 };
 
@@ -387,14 +447,40 @@ export const kindOf = (doc) => {
 };
 
 // A Catalog on its own. The profile schema covers Collections and Items only, and stac-node-validator covers STAC
-// core, so this checks what the profile adds. Its root is itself and each child is a thing= Collection beside it.
+// core, so this checks what the profile and Portolan add. The root Catalog's root is itself and each child is a
+// thing= Collection beside it. A Thing time Catalog links its year or month Catalogs, or its File Items.
 // That each child exists and that every Collection is listed needs the other documents, so check-profile.mjs checks that.
 export const catalogErrors = (doc) => {
   if (!Array.isArray(doc.links)) return ['links is not an array'];
   const links = doc.links;
   const errors = [];
-  for (const key of ['id', 'description']) {
-    if (typeof doc[key] !== 'string' || doc[key] === '') errors.push(`${key} is not a non-empty string`);
+  for (const key of ['id', 'title', 'description']) {
+    if (typeof doc[key] !== 'string' || doc[key].trim() === '') errors.push(`${key} is not a non-empty string`);
+  }
+  if (!(doc.stac_extensions ?? []).includes(PORTOLAN)) errors.push(`stac_extensions does not name ${PORTOLAN}`);
+  for (const [rel, href] of [['describedby', './README.md'], ['agents', './AGENTS.md']]) {
+    if (!links.some((l) => l?.rel === rel && l.href === href && l.type === 'text/markdown')) {
+      errors.push(`no ${rel} link to ${href} of type text/markdown`);
+    }
+  }
+  for (const link of links.filter((l) => l?.rel === 'child' || l?.rel === 'item')) {
+    if (typeof link.title !== 'string' || link.title === '') errors.push(`${link.rel} link ${link.href} has no title`);
+  }
+  // A Thing time Catalog, thing=<uuid>/year=YYYY/ or year=YYYY/month=MM/, groups File Items for Portolan.
+  const time = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([0-9]{4})(-[0-9]{2})?$/.exec(doc.id ?? '');
+  if (time) {
+    const month = time[3] !== undefined;
+    const [root, parent] = month ? ['../../../catalog.json', '../catalog.json'] : ['../../catalog.json', '../collection.json'];
+    if (!links.some((l) => l?.rel === 'root' && l.href === root)) errors.push(`root link is not ${root}`);
+    if (!links.some((l) => l?.rel === 'parent' && l.href === parent)) errors.push(`parent link is not ${parent}`);
+    const child = month ? /^\.\/day=[0-9]{2}\/data_[0-9]{4}_[0-9a-f]{32}_[0-9]+-[0-9]+-[0-9]+\.json$/ : /^\.\/month=[0-9]{2}\/catalog\.json$/;
+    const rel = month ? 'item' : 'child';
+    const type = month ? 'application/geo+json' : 'application/json';
+    for (const link of links.filter((l) => l?.rel === rel)) {
+      if (!child.test(link.href ?? '') || link.type !== type) errors.push(`${rel} link ${link.href} is not a ${type} link to ${child.source}`);
+    }
+    if (links.some((l) => l?.rel === (month ? 'child' : 'item'))) errors.push(`a ${month ? 'month' : 'year'} Catalog with ${month ? 'child' : 'item'} links`);
+    return errors;
   }
   if (!links.some((l) => l?.rel === 'root' && l.href === './catalog.json')) {
     errors.push('root link is not ./catalog.json');
@@ -422,7 +508,7 @@ export const validateDocument = (file, doc, regs) => {
       ? checkRegistry(doc, regs.scaleRegistry) : [])),
     'board registry': () => schemaErrors(schemas.boardRegistry, doc),
     collection: () => afterSchema([...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)], () => [...hintErrors(doc, regs.scaleRegistry),
-      ...columnErrors(doc), ...registryErrors(doc, regs.registry)]),
+      ...columnErrors(doc), ...registryErrors(doc, regs.registry), ...portolanErrors(doc)]),
     item: () => itemErrors(file, doc),
     catalog: () => catalogErrors(doc),
     footer: () => schemaErrors(schemas.footer, doc),

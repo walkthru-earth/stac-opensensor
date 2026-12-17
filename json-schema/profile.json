@@ -43,7 +43,11 @@
         "partition:strategy",
         "partition:keys",
         "partition:glob",
+        "title",
+        "description",
+        "updated",
         "providers",
+        "assets",
         "item_assets",
         "links"
       ],
@@ -64,6 +68,9 @@
             },
             {
               "$ref": "#/definitions/hasPartition"
+            },
+            {
+              "$ref": "#/definitions/hasPortolan"
             }
           ]
         },
@@ -114,7 +121,8 @@
         },
         "partition:glob": {
           "type": "string",
-          "pattern": "/thing=[0-9a-f-]{36}/year=\\*/month=\\*/day=\\*/\\*\\.parquet$"
+          "pattern": "^(s3|gs|az)://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/([A-Za-z0-9][A-Za-z0-9._-]*/)*thing=[0-9a-f-]{36}/year=\\*/month=\\*/day=\\*/\\*\\.parquet$",
+          "$comment": "An absolute listable URL. s3 for Amazon S3, Source Cooperative and other S3 compatible stores, gs for Google Cloud Storage, az for Azure Blob Storage."
         },
         "providers": {
           "type": "array",
@@ -146,6 +154,37 @@
                   "roles"
                 ]
               }
+            },
+            {
+              "$comment": "The host is last and reachable, by url or email.",
+              "items": {
+                "if": {
+                  "properties": {
+                    "roles": {
+                      "contains": {
+                        "const": "host"
+                      }
+                    }
+                  },
+                  "required": [
+                    "roles"
+                  ]
+                },
+                "then": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "url"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "email"
+                      ]
+                    }
+                  ]
+                }
+              }
             }
           ]
         },
@@ -167,7 +206,19 @@
           },
           "contains": {
             "$ref": "#/definitions/dictionaryLink"
-          }
+          },
+          "allOf": [
+            {
+              "contains": {
+                "$ref": "#/definitions/readmeLink"
+              }
+            },
+            {
+              "contains": {
+                "$ref": "#/definitions/agentsLink"
+              }
+            }
+          ]
         },
         "extent": {
           "type": "object",
@@ -199,6 +250,92 @@
             }
           },
           "$comment": "The temporal extent stays open, its end is null while the Thing publishes."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "license": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.+-]+$",
+          "not": {
+            "enum": [
+              "proprietary",
+              "other",
+              "various"
+            ]
+          },
+          "$comment": "An SPDX license identifier, as Portolan asks."
+        },
+        "updated": {
+          "type": "string",
+          "format": "date-time",
+          "$comment": "The end_datetime of the latest uploaded File Item."
+        },
+        "assets": {
+          "type": "object",
+          "required": [
+            "thumbnail"
+          ],
+          "properties": {
+            "thumbnail": {
+              "type": "object",
+              "required": [
+                "href",
+                "type",
+                "roles"
+              ],
+              "properties": {
+                "href": {
+                  "$ref": "#/definitions/relativeHref"
+                },
+                "type": {
+                  "enum": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp"
+                  ]
+                },
+                "roles": {
+                  "type": "array",
+                  "contains": {
+                    "const": "thumbnail"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "storage:schemes": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "type",
+              "platform"
+            ]
+          }
+        }
+      },
+      "if": {
+        "required": [
+          "storage:schemes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "stac_extensions": {
+            "contains": {
+              "const": "https://stac-extensions.github.io/storage/v2.0.0/schema.json"
+            }
+          }
         }
       }
     },
@@ -307,6 +444,7 @@
                 "href",
                 "type",
                 "roles",
+                "title",
                 "table:row_count",
                 "file:size",
                 "file:checksum"
@@ -332,6 +470,10 @@
                 },
                 "file:checksum": {
                   "$ref": "#/definitions/checksum"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             }
@@ -418,6 +560,11 @@
         "const": "https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json"
       }
     },
+    "hasPortolan": {
+      "contains": {
+        "const": "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+      }
+    },
     "partitionKey": {
       "type": "object",
       "required": [
@@ -447,6 +594,44 @@
         },
         "file:checksum": {
           "$ref": "#/definitions/checksum"
+        }
+      }
+    },
+    "readmeLink": {
+      "type": "object",
+      "required": [
+        "rel",
+        "href",
+        "type"
+      ],
+      "properties": {
+        "rel": {
+          "const": "describedby"
+        },
+        "href": {
+          "const": "./README.md"
+        },
+        "type": {
+          "const": "text/markdown"
+        }
+      }
+    },
+    "agentsLink": {
+      "type": "object",
+      "required": [
+        "rel",
+        "href",
+        "type"
+      ],
+      "properties": {
+        "rel": {
+          "const": "agents"
+        },
+        "href": {
+          "const": "./AGENTS.md"
+        },
+        "type": {
+          "const": "text/markdown"
         }
       }
     },
