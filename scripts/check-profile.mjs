@@ -15,6 +15,7 @@
 // 9. Portolan. Every file a board or a catalog host writes to the store equals what scripts/make-examples.mjs
 //    builds, each README.md and AGENTS.md holds its sections, and broken Portolan documents fail.
 import { readdirSync, readFileSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, basename, relative } from 'node:path';
@@ -29,6 +30,7 @@ import {
 import * as shared from './checks.mjs';
 import {
   accessOf, duckdbSecret, latestEnd, markdownErrors, renderCollectionAgents, renderCollectionReadme, PNG_SIGNATURE,
+  polygonsOfItems, renderThumbnail,
 } from './portolan.mjs';
 import { collectionOf as rebuildThing, exampleFiles, thingsOf } from './make-examples.mjs';
 
@@ -1558,6 +1560,58 @@ for (const [file, doc] of [[catalogFile, catalog], ...timeCatalogs]) {
   ];
   for (const [kind, what, text, expect] of brokenMarkdown) {
     mustFail(file, what, markdownErrors(kind, text, kind.startsWith('catalog') ? catalog : collection), expect);
+  }
+}
+
+// Owner text lands escaped, so a title or a provider name never turns into HTML, a link or a table cell.
+{
+  const [file, collection] = collections.get('7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46');
+  const hostile = 'Lab <b>x</b> | [y](z)';
+  const escaped = 'Lab \\<b\\>x\\</b\\> \\| \\[y\\](z)';
+  const doc = structuredClone(collection);
+  doc.title = hostile;
+  doc.providers.at(-1).name = hostile;
+  const rawOwnerText = (text) => (text.includes(hostile) || /(^|[^\\])<b>/.test(text) ? [`owner text ${hostile} is not escaped`] : []);
+  const rendered = [['collectionReadme', renderCollectionReadme(doc)], ['collectionAgents', renderCollectionAgents(doc)]];
+  for (const [kind, text] of rendered) {
+    const errors = [...rawOwnerText(text), ...markdownErrors(kind, text, doc)];
+    if (!text.startsWith(`# ${escaped}`)) errors.push(`the first line is not # ${escaped}`);
+    report(file, errors.map((e) => `a ${kind} with the title ${hostile}, ${e}`));
+    mustFail(file, `a ${kind} with raw owner text`, rawOwnerText(text.replaceAll(escaped, hostile)), 'not escaped');
+  }
+}
+
+// The thumbnail is the union of the Item cells. Twice the Items, or one cell passed twice with no dedupe, gives the same
+// bytes as once, and the cell is filled.
+{
+  const FILL = [0x2f, 0x7d, 0x6d];
+  const filledPixels = (png) => {
+    const raw = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
+    const size = png.readUInt32BE(16);
+    let filled = 0;
+    for (let row = 0; row < size; row += 1) {
+      for (let col = 0; col < size; col += 1) {
+        const at = row * (size * 3 + 1) + 1 + col * 3;
+        if (raw[at] === FILL[0] && raw[at + 1] === FILL[1] && raw[at + 2] === FILL[2]) filled += 1;
+      }
+    }
+    return filled;
+  };
+  for (const thing of things) {
+    const file = `examples/${thing.dir}/thumbnail.png`;
+    const once = renderThumbnail(polygonsOfItems(thing.items));
+    const polygon = polygonsOfItems(thing.items)[0];
+    const errors = [];
+    if (!renderThumbnail(polygonsOfItems([...thing.items, ...thing.items])).equals(once)) {
+      errors.push('the Items listed twice do not give the bytes of the Items listed once');
+    }
+    const single = renderThumbnail([polygon]);
+    const twice = renderThumbnail([polygon, polygon]);
+    if (filledPixels(single) === 0) errors.push('one cell gives no filled pixel');
+    if (filledPixels(twice) !== filledPixels(single)) {
+      errors.push(`one cell passed twice fills ${filledPixels(twice)} pixels, once fills ${filledPixels(single)}`);
+    }
+    report(file, errors);
   }
 }
 
