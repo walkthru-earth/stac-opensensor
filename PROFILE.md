@@ -135,6 +135,10 @@ SELECT * FROM read_parquet(
 WHERE year = 2026 AND month = 10 AND day = 24;
 ```
 
+Boards can name one quantity differently. PM2.5 is `pm25_atmospheric_ug_m3` on some and `pm25_mass_ug_m3` on others,
+and both columns carry the same `opensensor:property`. A query across boards maps columns by that property and applies
+each column's own `opensensor:valid_when` gate, as [query-by-property.sql](docs/examples/query-by-property.sql) does in DuckDB.
+
 Without `hive_types`, DuckDB reads `month=09` as the text `09` and `month = 9` matches nothing.
 
 A Thing writes 24 to 96 Items a day. A catalog host MAY add a

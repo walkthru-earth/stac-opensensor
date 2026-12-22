@@ -79,6 +79,8 @@ The next minor version ships together with regenerated firmware templates.
 - Examples for a Source Cooperative target, an owner's own Amazon S3 bucket and an Azure Blob Storage target
 - Waveshare ESP32-S3-ePaper-3.97 template `waveshare-epaper-397-telemetry-v1` with a SEN63C, copied from firmware main,
   and its board in `registry/boards.json`
+- `docs/examples/query-by-property.sql`, a DuckDB example that reads one quantity across boards by its `opensensor:property`.
+  `npm run check-query` compares its result with the statistics of the golden Items for every property
 
 ### Changed
 

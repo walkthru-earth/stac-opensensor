@@ -1,0 +1,72 @@
+// Runs docs/examples/query-by-property.sql on the golden Parquet files, once per measured property, and expects the
+// mean and the counted rows each File Item gives for that column. The example then cannot drift from the contract.
+import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { DuckDBInstance } from '@duckdb/node-api';
+import { round2 } from './canonical.mjs';
+
+const SQL = readFileSync('docs/examples/query-by-property.sql', 'utf8');
+const PM25 = 'http://vocab.nerc.ac.uk/collection/P07/current/YUDG9DXK/';
+const errors = [];
+const golden = 'fixtures/golden';
+const columnsOf = new Map(readdirSync('templates', { recursive: true }).filter((n) => n.endsWith('.json')).map((n) => {
+  const bytes = readFileSync(join('templates', n));
+  return [createHash('sha256').update(bytes).digest('hex'), JSON.parse(bytes).item_assets.data['table:columns']];
+}));
+
+const connection = await (await DuckDBInstance.create()).connect();
+const setVariable = (sql, name, value) => {
+  const line = new RegExp(`^SET VARIABLE ${name} = '.*';$`, 'm');
+  if (!line.test(sql)) throw new Error(`the example does not set ${name}`);
+  return sql.replace(line, () => `SET VARIABLE ${name} = '${value}';`);
+};
+const query = async (sql) => (await connection.runAndReadAll(sql)).getRowObjectsJson();
+
+// property to the statistics the Items give, one entry per Thing and column.
+const expected = new Map();
+for (const name of readdirSync(golden, { recursive: true }).filter((n) => n.endsWith('.json'))) {
+  const item = JSON.parse(readFileSync(join(golden, name), 'utf8'));
+  const path = join(golden, name.replace(/\.json$/, '.parquet'));
+  const [{ thing, template }] = await query(`SELECT decode(value)::JSON->>'$.thing.id' AS thing,
+    decode(value)::JSON->>'$.template.sha256' AS template FROM parquet_kv_metadata('${path}') WHERE decode(key) = 'opensensor'`);
+  const { 'table:row_count': rows, 'table:columns': columns } = item.assets.data;
+  for (const { name: column, statistics } of columns) {
+    const property = columnsOf.get(template).find((c) => c.name === column)['opensensor:property'];
+    if (!property) continue;
+    if (!expected.has(property)) expected.set(property, []);
+    expected.get(property).push({ thing, column, rows, statistics });
+  }
+}
+
+let compared = 0;
+for (const [property, entries] of expected) {
+  const result = await query(setVariable(SQL, 'property', property));
+  for (const { thing, column, rows, statistics } of entries) {
+    // Every golden file lies in one UTC hour, so each column gives one row.
+    const got = result.filter((r) => r.thing === thing && r.column_name === column);
+    const percent = got.length === 1 ? round2((100 * Number(got[0].valid_rows)) / rows) : undefined;
+    if (got.length !== 1 || Number(got[0].row_count) !== rows || percent !== statistics.valid_percent
+      || Math.abs((got[0].mean ?? 0) - (statistics.mean ?? 0)) > 0.0051) {
+      errors.push(`${property} of ${thing} ${column} gives ${JSON.stringify(got)}, the Item has ${JSON.stringify({ rows, ...statistics })}`);
+    }
+    compared += 1;
+  }
+}
+
+// The point of the example, one property under two column names in one result.
+const names = new Set((await query(SQL)).map((r) => r.column_name));
+if (!SQL.includes(PM25) || [...names].sort().join() !== 'pm25_atmospheric_ug_m3,pm25_mass_ug_m3') {
+  errors.push(`the PM2.5 example gives the columns ${[...names]}`);
+}
+// A file whose template is missing stays visible, with no column name and no value.
+const partial = await query(setVariable(SQL, 'templates', 'templates/m5stack-cores3/*.json'));
+if (partial.length !== 3 || partial.filter((r) => r.column_name === null && r.mean === null && Number(r.valid_rows) === 0).length !== 2) {
+  errors.push(`files with no template do not stay in the result, ${JSON.stringify(partial)}`);
+}
+
+if (errors.length > 0) {
+  for (const e of errors) console.error(e);
+  process.exit(1);
+}
+console.log(`Query OK, ${expected.size} properties, ${compared} columns match their Items`);
