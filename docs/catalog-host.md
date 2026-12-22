@@ -32,11 +32,21 @@ npm run --silent catalog -- s3://walkthru-earth/opensensor-space/dev/test2 --hos
 | `--region <name>` | The region, when the environment does not give one |
 | `--anonymous` | Read a public store with no credentials. It cannot be used with `--write` |
 | `--join` | Add the Thing links to a root Catalog this job did not create |
+| `--drop <uuid>` | Take out the dead links of this Thing, see [Links that stay](#links-that-stay). It can be given more than once |
 
 Credentials come only from the standard AWS provider chain, such as environment variables, a profile or a role.
 There is no option for a key. The job needs to list the bucket, get objects and put objects. It needs no delete right.
 
-The exit code is 0 when the plan was printed or written, 1 on a failure and 2 on a usage error.
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The plan was printed or written, and all is well |
+| 1 | A failure. The run stopped |
+| 2 | A usage error |
+| 3 | The plan was printed or written, and the listing misses something that is published. Its link was kept |
+| 4 | The plan was printed or written, and a Collection or a Thing Catalog is not valid. That Thing was not updated |
+
+When both 3 and 4 apply, the code is 3. Each case prints a line that starts with `warning`.
+A new Thing with no `collection.json` yet is a normal state. It prints a `note` and keeps the exit code 0.
 
 ## When to run it
 
@@ -55,22 +65,37 @@ The `Catalog Dry Run` workflow of this repository runs the job by hand on a publ
 - Months are written first and the root Catalog last, so a stopped run leaves no dead link behind.
 - On S3 each write is conditional, `If-Match` or `If-None-Match`. When another writer changed the file, the run stops with an error.
   Run it again. A store that ignores these headers has no such guard.
+- In a local folder it does not write through a symlink and skips a Thing folder that is one.
 - A File Item is a file named `data_HHMM_<boot>_<first>-<last>-<attempt>.json` in a day folder. Any other JSON there is ignored.
 - It reads the names of the File Items and not their content. `npm run validate` checks an Item.
 - It writes no `thumbnail.png` and no `items.parquet` yet.
 
+## Links that stay
+
+A listing can end early without an error. So a listing only ever adds links and never removes one.
+When a Thing, a month or a File Item is linked in a published Catalog and the listing misses it, the job keeps the link,
+prints a warning and exits with 3. It reads each `collection.json` and each Catalog directly, not by the listing,
+so a Thing the listing misses still gets its update.
+
+When the files are really gone, run the job once with `--drop <uuid>` for that Thing. It reads each target directly
+and takes out only the links that lead nowhere. It also takes out the Thing itself when it has no valid Collection.
+Other Things are not touched. A Thing with a valid Collection stays linked, so `--drop` cannot hide a live one.
+
 ## A root Catalog of someone else
 
-The job knows its own root by the last line of the README.md beside it, and by a root that links only Things.
+The job knows its own root by the README.md beside it, which ends with the line the job writes or with its list of
+Things without a Collection, and by a root that links only Things.
 It leaves any other root alone and says so. The year and month Catalogs are still written.
-With `--join` it adds, updates and removes Thing links there, and raises `updated` when a Thing is newer.
+With `--join` it adds and updates Thing links there, and raises `updated` when a Thing is newer. It never moves `updated` back.
 Every other link and field stays, and so do the root README.md and AGENTS.md, whose author should name the Things.
 If the other author also publishes that root from a tool, that tool must keep the Thing links, or each run undoes the other.
 
 ## A Thing without a Collection
 
-A Thing whose `collection.json` is missing or not valid gets no link and no year or month Catalogs.
+A new Thing whose `collection.json` is missing or not valid gets no link and no year or month Catalogs.
 The root README.md names it under `Things without a Collection`, and the job prints the reason on every run.
+A bad Collection never stops the other Things.
+A Thing that is already published keeps its link, see [Links that stay](#links-that-stay).
 It is linked on the first run after its board uploads a valid Collection.
 
 The other way was a Catalog for that Thing written by the host. We did not choose it.

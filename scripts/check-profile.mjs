@@ -1262,6 +1262,12 @@ for (const [what, kind, mutate, expect] of [
   ['Catalog with a child link that leaves the root', 'Catalog', (doc) => {
     doc.links.find((l) => l.rel === 'child').href = './../openaq/collection.json';
   }, 'is not ./thing=<uuid>/collection.json'],
+  ['Catalog with a child link that leaves the root in percent encoding', 'Catalog', (doc) => {
+    doc.links.find((l) => l.rel === 'child').href = './a/%2e%2e/%2e%2e/collection.json';
+  }, 'is not ./thing=<uuid>/collection.json'],
+  ['Catalog with a child link that leaves the root by backslashes', 'Catalog', (doc) => {
+    doc.links.find((l) => l.rel === 'child').href = './a\\..\\..\\openaq/collection.json';
+  }, 'is not ./thing=<uuid>/collection.json'],
   ['Catalog with a child UUID in capitals', 'Catalog', (doc) => {
     const link = doc.links.find((l) => l.rel === 'child');
     link.href = link.href.toUpperCase().replace('./THING=', './thing=').replace('/COLLECTION.JSON', '/collection.json');

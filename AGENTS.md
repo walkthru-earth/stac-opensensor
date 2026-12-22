@@ -148,6 +148,7 @@ Other scripts.
   It needs uv, so it runs apart from `npm test`. The test workflow runs it as its own step.
 - `npm run --silent catalog -- <store>` prints what the catalog host job would write. Never pass `--write` for a real bucket
   without the owner. It may write only the names in `HOST_FILE`, and must never write `_items.json`, which the board owns.
+  A listing may only add links. Only `--drop <uuid>` removes one, and a new guard needs a test that fails without it.
 - `npm run --silent canonical -- item <file.parquet>` prints the canonical Item of a data file, `compare <a.json> <b.json>` the differences.
   `--silent` keeps npm's banner out of the JSON, so `npm run --silent canonical -- item f.parquet > item.json` works.
   It exits 0 when equal, 1 on a difference, 2 on bad input and 3 when the file gets no Item.

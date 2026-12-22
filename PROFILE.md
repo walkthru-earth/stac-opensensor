@@ -382,10 +382,11 @@ so a store is complete only after the host has run.
 
 The root Catalog `root` is `./catalog.json` and it has no `parent`. It carries `updated`, the latest Collection `updated`,
 and leaves it out while it links no Thing.
-A Thing whose Collection is missing or not valid gets no link and no year or month Catalogs, so no link is dead.
+A new Thing whose Collection is missing or not valid gets no link and no year or month Catalogs.
+A published link stays until the owner takes it out by name, since a listing of the store can end early.
 The root README.md names it under a `Things without a Collection` heading after the required sections.
 A root MAY also link other datasets, each as `./<folder>/collection.json` or `./<folder>/catalog.json`.
-The host then keeps those links and the fields, README.md and AGENTS.md of that root, and `updated` never goes back.
+The host then keeps those links and the fields, README.md and AGENTS.md of that root, and `updated` never goes back there.
 A year Catalog has `root` `../../catalog.json` and `parent` `../collection.json`.
 A month Catalog has `root` `../../../catalog.json` and `parent` `../catalog.json`.
 Each lists the Portolan schema in `stac_extensions` and has a description.
