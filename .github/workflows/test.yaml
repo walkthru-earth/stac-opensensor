@@ -11,5 +11,9 @@ jobs:
       - run: |
           npm ci
           npm test
+      - name: Run the catalog host job on a local S3 server
+        run: |
+          pipx install uv==0.14.0
+          npm run check-catalog-s3
       - name: Check registered first templates against their href
         run: npm run check-remote

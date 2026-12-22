@@ -42,6 +42,7 @@ It only defines what STAC core and existing extensions do not already cover, see
 - [Board registry](registry/boards.json) lists every board slug, see [CONTRIBUTING.md](CONTRIBUTING.md)
 - [Query by property](docs/examples/query-by-property.sql) is a DuckDB example that reads one quantity across boards
   whose column names differ
+- [Catalog host job](docs/catalog-host.md) writes the root, year and month Catalogs of a store
 - [Decision register](docs/decisions.md) lists what was decided and what is still open
 - [Overlap review](docs/overlap-review-2026-10-25.md) explains why each field exists or was left out
 - [Changelog](./CHANGELOG.md)

@@ -3,7 +3,7 @@
 The OpenSensor STAC extension and the Thing profile. This repo is the contract that the board firmware
 ([opensensor-space-firmware](https://github.com/walkthru-earth/opensensor-space-firmware)), the mobile app
 ([opensensor-space-mobile](https://github.com/walkthru-earth/opensensor-space-mobile)) and the catalog host share.
-It holds JSON Schemas, worked examples and the checks that prove them. There is no runtime code here.
+It holds JSON Schemas, worked examples and the checks that prove them. The only job that runs on real stores is the catalog host job.
 Both consumers pin tag `v0.1.0` at commit `83787768cc8451109d48a03d4ef5493ffcd403dd`.
 Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisions.md) for why they hold.
 
@@ -23,6 +23,8 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [fixtures/](fixtures) | Rows of each example file, each Thing's `owner.json` with its upload target and `host.json`, the input of the rebuild |
 | [scripts/canonical.mjs](scripts/canonical.mjs) | Reference builder for the canonical File Item and Thing Collection |
 | [scripts/portolan.mjs](scripts/portolan.mjs) | Reference README.md and AGENTS.md renderers, their section checks and the catalog host builders |
+| [scripts/catalog-host.mjs](scripts/catalog-host.mjs) | `npm run catalog`, the catalog host job for a folder or an S3 store, see [docs/catalog-host.md](docs/catalog-host.md) |
+| [scripts/check-catalog.mjs](scripts/check-catalog.mjs), [scripts/check-catalog-s3.mjs](scripts/check-catalog-s3.mjs) | Tests of that job, on a local folder and on a local S3 server |
 | [scripts/make-examples.mjs](scripts/make-examples.mjs) | Writes `examples/` from `fixtures/`. Run it after a change to the builders or the fixtures |
 | [fixtures/golden/](fixtures/golden) | One Parquet data file per board and its expected Item, loaded by firmware and mobile tests |
 | [scripts/parquet.mjs](scripts/parquet.mjs) | Reads a data file into the rows, footer and file facts the builder takes |
@@ -34,8 +36,8 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [scripts/check-query.mjs](scripts/check-query.mjs) | Runs the query example on the golden files and compares it with their Items |
 | [scripts/check-remote.mjs](scripts/check-remote.mjs) | Networked check that each registered first template href serves its SHA-256 |
 | [scripts/validate.mjs](scripts/validate.mjs) | `npm run validate`, checks outside files one at a time with the shared checks |
-| [docs/](docs) | Decision register, the 2026-10-25 overlap review and [examples/](docs/examples), queries a reader can run |
-| [.github/](.github) | `remark.yaml`, the test workflow on push and PR, the publish workflow on release, the daily live check |
+| [docs/](docs) | Decision register, the catalog host guide, the 2026-10-25 overlap review and [examples/](docs/examples), queries a reader can run |
+| [.github/](.github) | `remark.yaml`, the test workflow on push and PR, the publish workflow on release, the daily live check, the manual catalog dry run |
 
 ## Frozen release
 
@@ -69,7 +71,8 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | --- | --- |
 | File Item, the sidecar `<file>.json` | The board, at file close |
 | Thing Collection | The board, from its upload ledger and owner config |
-| Root Catalog and optional `items.parquet` | The catalog host's publish job |
+| Root, year and month Catalogs, their README.md and AGENTS.md | The catalog host job, `npm run catalog` |
+| Thumbnail and optional `items.parquet` | The catalog host, not built yet |
 
 The phone app and an indexer transport and validate. They MAY rebuild a File Item or a Thing Collection,
 and the result MUST equal the board's under the Canonical form. The phone writes an Item only when it is the Thing.
@@ -124,7 +127,7 @@ npm ci
 npm test
 ```
 
-`npm test` runs these five, each can run alone.
+`npm test` runs these six, each can run alone.
 
 - `npm run check-markdown` lints every Markdown file with [.github/remark.yaml](.github/remark.yaml),
   including links and a 150 character line limit.
@@ -137,9 +140,15 @@ npm test
   expects its `<file>.json` with no differences, and checks the exit codes 1 and 2.
 - `npm run check-query` runs offline. It runs [query-by-property.sql](docs/examples/query-by-property.sql) in DuckDB
   for every measured property of the golden files and expects the mean and row counts of their Items.
+- `npm run check-catalog` runs offline. It runs the catalog host job on a copy of `examples/` in a temporary folder.
 
 Other scripts.
 
+- `npm run check-catalog-s3` runs the catalog host job on moto, a local S3 server, and reads the result with pystac.
+  It needs uv, so it runs apart from `npm test`. The test workflow runs it as its own step.
+- `npm run --silent catalog -- <store>` prints what the catalog host job would write. Never pass `--write` for a real bucket
+  without the owner. It may write only the names in `HOST_FILE`, and must never write `_items.json`, which the board owns.
+  A listing may only add links. Only `--drop <uuid>` removes one, and a new guard needs a test that fails without it.
 - `npm run --silent canonical -- item <file.parquet>` prints the canonical Item of a data file, `compare <a.json> <b.json>` the differences.
   `--silent` keeps npm's banner out of the JSON, so `npm run --silent canonical -- item f.parquet > item.json` works.
   It exits 0 when equal, 1 on a difference, 2 on bad input and 3 when the file gets no Item.

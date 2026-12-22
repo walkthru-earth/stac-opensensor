@@ -1256,6 +1256,18 @@ for (const [what, kind, mutate, expect] of [
     const link = doc.links.find((l) => l.rel === 'child');
     link.href = link.href.replace(/^\.\//, '');
   }, 'is not ./thing=<uuid>/collection.json'],
+  ['Catalog with an absolute child link to another dataset', 'Catalog', (doc) => {
+    doc.links.find((l) => l.rel === 'child').href = 'https://example.com/openaq/collection.json';
+  }, 'is not ./thing=<uuid>/collection.json'],
+  ['Catalog with a child link that leaves the root', 'Catalog', (doc) => {
+    doc.links.find((l) => l.rel === 'child').href = './../openaq/collection.json';
+  }, 'is not ./thing=<uuid>/collection.json'],
+  ['Catalog with a child link that leaves the root in percent encoding', 'Catalog', (doc) => {
+    doc.links.find((l) => l.rel === 'child').href = './a/%2e%2e/%2e%2e/collection.json';
+  }, 'is not ./thing=<uuid>/collection.json'],
+  ['Catalog with a child link that leaves the root by backslashes', 'Catalog', (doc) => {
+    doc.links.find((l) => l.rel === 'child').href = './a\\..\\..\\openaq/collection.json';
+  }, 'is not ./thing=<uuid>/collection.json'],
   ['Catalog with a child UUID in capitals', 'Catalog', (doc) => {
     const link = doc.links.find((l) => l.rel === 'child');
     link.href = link.href.toUpperCase().replace('./THING=', './thing=').replace('/COLLECTION.JSON', '/collection.json');
@@ -1273,6 +1285,12 @@ for (const [what, kind, mutate, expect] of [
     report(file, [`validate.mjs threw on a ${what}, ${e.message}`]);
   }
   mustFail(file, `validate.mjs with a ${what}`, errors, expect);
+}
+{
+  // A root shared with other datasets links them beside the Things.
+  const doc = structuredClone(catalog);
+  doc.links.push({ rel: 'child', href: './openaq/collection.json', type: 'application/json', title: 'OpenAQ' });
+  report(catalogFile, shared.validateDocument(catalogFile, doc, regs).errors.map((e) => `with another dataset, ${e}`));
 }
 {
   // A coordinate column may leave out its property, so the registry is not asked for one.

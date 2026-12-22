@@ -332,7 +332,7 @@ export const geometryErrors = (doc) => {
 
 // Whether datetime a is before datetime b. Date.parse keeps milliseconds, so the digits after them, the
 // microseconds and below, break a tie.
-const before = (a, b) => {
+export const before = (a, b) => {
   const [ma, mb] = [Date.parse(a), Date.parse(b)];
   if (Number.isNaN(ma) || Number.isNaN(mb)) return false;
   if (ma !== mb) return ma < mb;
@@ -483,7 +483,8 @@ export const kindOf = (doc) => {
 
 // A Catalog on its own. The profile schema covers Collections and Items only, and stac-node-validator covers STAC
 // core, so this checks what the profile and Portolan add. The root Catalog's root is itself and each child is a
-// thing= Collection beside it. A Thing time Catalog links its year or month Catalogs, or its File Items.
+// thing= Collection beside it, or another dataset of a shared root.
+// A Thing time Catalog links its year or month Catalogs, or its File Items.
 // That each child exists and that every Collection is listed needs the other documents, so check-profile.mjs checks that.
 export const catalogErrors = (doc) => {
   if (!Array.isArray(doc.links)) return ['links is not an array'];
@@ -521,10 +522,18 @@ export const catalogErrors = (doc) => {
     errors.push('root link is not ./catalog.json');
   }
   const childPath = /^\.\/thing=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/collection\.json$/;
+  // A root shared with other datasets links them too, each by a path below the root.
+  // The path is checked as a URL reader resolves it, so %2e%2e and a backslash cannot leave the root.
+  const otherPath = /^(?!thing=)([^/.?#][^/?#]*\/)+(catalog|collection)\.json$/i;
+  const isOther = (href) => {
+    const at = 'https://store.invalid/root/';
+    return href.startsWith('./') && URL.canParse(href, at) && new URL(href, at).href.startsWith(at)
+      && otherPath.test(new URL(href, at).href.slice(at.length));
+  };
   for (const link of links.filter((l) => l?.rel === 'child')) {
     if (typeof link.href !== 'string') {
       errors.push('a child link href is not a string');
-    } else if (!childPath.test(link.href)) {
+    } else if (!childPath.test(link.href) && !isOther(link.href)) {
       errors.push(`child link ${link.href} is not ./thing=<uuid>/collection.json`);
     }
   }

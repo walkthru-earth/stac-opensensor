@@ -1,0 +1,34 @@
+name: Catalog Dry Run
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Public store, s3://bucket/prefix
+        required: true
+        default: s3://walkthru-earth/opensensor-space/dev/test2
+      endpoint:
+        description: S3 compatible endpoint
+        required: true
+        default: https://data.source.coop
+      region:
+        description: Region
+        required: true
+        default: us-west-2
+permissions:
+  contents: read
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+      - run: npm ci
+      # Anonymous read. The job refuses --write together with --anonymous.
+      - name: Print the plan
+        env:
+          STORE: ${{ inputs.store }}
+          ENDPOINT: ${{ inputs.endpoint }}
+          REGION: ${{ inputs.region }}
+        run: npm run --silent catalog -- --host fixtures/host.json --endpoint="$ENDPOINT" --region="$REGION" --anonymous -- "$STORE"

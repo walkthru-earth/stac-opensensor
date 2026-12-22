@@ -380,7 +380,13 @@ so a store is complete only after the host has run.
 | Year Catalog | `<uuid>-YYYY` | `<Collection title>, YYYY` | One `child` per month with a File Item, `./month=MM/catalog.json`, type `application/json`, titled `<Month> YYYY` |
 | Month Catalog | `<uuid>-YYYY-MM` | `<Collection title>, <Month> YYYY` | One `item` per File Item, `./day=DD/<file>.json`, type `application/geo+json`, titled `<D> <Month> YYYY, window from HH:MM UTC`, sorted by href |
 
-The root Catalog `root` is `./catalog.json` and it has no `parent`. It carries `updated`, the latest Collection `updated`.
+The root Catalog `root` is `./catalog.json` and it has no `parent`. It carries `updated`, the latest Collection `updated`,
+and leaves it out while it links no Thing.
+A new Thing whose Collection is missing or not valid gets no link and no year or month Catalogs.
+A published link stays until the owner takes it out by name, since a listing of the store can end early.
+The root README.md names it under a `Things without a Collection` heading after the required sections.
+A root MAY also link other datasets, each as `./<folder>/collection.json` or `./<folder>/catalog.json`.
+The host then keeps those links and the fields, README.md and AGENTS.md of that root, and `updated` never goes back there.
 A year Catalog has `root` `../../catalog.json` and `parent` `../collection.json`.
 A month Catalog has `root` `../../../catalog.json` and `parent` `../catalog.json`.
 Each lists the Portolan schema in `stac_extensions` and has a description.
@@ -388,6 +394,8 @@ The thumbnail is a PNG of the union of the Thing's Item geometries.
 The Collection names it without `file:size` and `file:checksum`, since the board cannot know the bytes.
 Portolan reports that as a warning. A standalone owner bucket with no catalog host still needs these documents,
 so the owner runs the host tool on it.
+[scripts/catalog-host.mjs](scripts/catalog-host.mjs) is that tool. It writes all of them but the thumbnail,
+and [docs/catalog-host.md](docs/catalog-host.md) says how to run it.
 Portolan core names a collection folder by its id. Here the folder is `thing=<uuid>`, the hive key the glob reads,
 and the id is the bare `<uuid>`. rashid does not flag the difference.
 
