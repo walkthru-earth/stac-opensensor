@@ -351,11 +351,11 @@ export const buildThingCatalogs = (collection, items) => {
           description: `File Items of ${collection.title} from ${MONTHS[month - 1]} ${year} UTC, one item link per uploaded file.`,
           links: [
             ...hostLinks('../../../catalog.json', '../catalog.json'),
-            ...ofMonth.map(({ path, item }) => ({
+            ...ofMonth.map(({ path }) => ({
               rel: 'item',
               href: `./${path.split('/').slice(2).join('/')}`,
               type: 'application/geo+json',
-              title: itemTitle(item, path),
+              title: itemTitle(path),
             })),
           ],
         },
@@ -366,9 +366,9 @@ export const buildThingCatalogs = (collection, items) => {
 };
 
 // A File Item link title, the UTC day and the start of its window, from the file name and its partition.
-const itemTitle = (item, path) => {
+const itemTitle = (path) => {
   const [, year, month, day] = /year=([0-9]{4})\/month=([0-9]{2})\/day=([0-9]{2})/.exec(path);
-  const [, hh, mm, piece] = /^data_([0-9]{2})([0-9]{2})(?:_([0-9]{2})$)?/.exec(item.id);
+  const [, hh, mm, piece] = /^data_([0-9]{2})([0-9]{2})(?:_([0-9]{2})\.)?/.exec(path.split('/').at(-1));
   return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}, window from ${hh}:${mm} UTC${piece ? `, file ${Number(piece)}` : ''}`;
 };
 

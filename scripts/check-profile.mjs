@@ -25,7 +25,7 @@ import {
 } from 'h3-js';
 import {
   RESOLUTION, TOLERANCE, EXT, bboxOf, geometryOf, buildItem, buildCollection, differences, windowOf, partitionOf, hhmmOf,
-  earliest, isLocated, microsOf, latestFile,
+  earliest, isLocated, microsOf, latestFile, fileNameOf,
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
 import {
@@ -199,7 +199,7 @@ const checkItem = (file, doc, collection, footer) => {
   if (!dirname(file).endsWith(partition)) {
     errors.push(`Item does not sit in ${partition}, the UTC date of its rotation window`);
   }
-  if (doc.id.slice(0, 9) !== `data_${hhmmOf(window)}`) {
+  if (fileNameOf(doc.id).slice(0, 9) !== `data_${hhmmOf(window)}`) {
     errors.push(`HHMM in the file name is not ${hhmmOf(window)}, the start of the rotation window of start_datetime`);
   }
   if (props['opensensor:sample_interval_s'] * 1000 !== footer.acquisition?.sample_interval_ms) {
@@ -465,7 +465,7 @@ const brokenItems = {
       doc.bbox = bboxOf(doc.geometry);
     },
     'an absolute data href': (doc) => {
-      doc.assets.data.href = `https://data.source.coop/walkthru-earth/opensensor-space/${doc.id}.parquet`;
+      doc.assets.data.href = `https://data.source.coop/walkthru-earth/opensensor-space/${fileNameOf(doc.id)}.parquet`;
     },
     'a datetime': (doc) => {
       doc.properties.datetime = doc.properties.start_datetime;
@@ -493,7 +493,7 @@ const brokenItems = {
       doc.bbox = bboxOf(doc.geometry);
     },
     'an absolute data href': (doc) => {
-      doc.assets.data.href = `s3://walkthru-earth/opensensor-space/${doc.id}.parquet`;
+      doc.assets.data.href = `s3://walkthru-earth/opensensor-space/${fileNameOf(doc.id)}.parquet`;
     },
     'the fixed warning': (doc) => {
       doc.properties['anon:warning'] = 'The geometry is the H3 cell chosen by the owner, not the device position.';
@@ -517,8 +517,8 @@ for (const [mobility, cases] of Object.entries(brokenItems)) {
   report(file, checkItem(file, late, collectionOf(file, item), fixture.footerDoc)
     .map((e) => `a data_1300 Item whose earliest row is 13:07:42 fails, ${e}`));
   const id = item.id.replace('data_1300', 'data_1315');
-  const renamed = { ...late, id, assets: { data: { ...late.assets.data, href: `./${id}.parquet` } } };
-  mustFail(file, 'a data_1315 Item whose window starts at 13:00', checkItem(join(dirname(file), `${id}.json`), renamed,
+  const renamed = { ...late, id, assets: { data: { ...late.assets.data, href: './data_1315.parquet' } } };
+  mustFail(file, 'a data_1315 Item whose window starts at 13:00', checkItem(join(dirname(file), 'data_1315.json'), renamed,
     collectionOf(file, item), fixture.footerDoc), 'HHMM');
 }
 
@@ -647,6 +647,10 @@ const noItem = {
     const doc = structuredClone(item);
     doc.properties[key] = value;
     mustFail(file, `an Item with ${what}`, shared.itemErrors(file, doc));
+  }
+  // The date in the id keeps it unique, since data_1300 comes back every day.
+  for (const [what, id] of [['no date in its id', 'data_1300'], ['the next date in its id', '2026-10-25_data_1300']]) {
+    mustFail(file, `a slot name Item with ${what}`, shared.itemErrors(file, { ...item, id }));
   }
   // Names in byte order are in time order, the plain name of a window before its further files.
   const names = ['data_1245_99', 'data_1300', 'data_1300_02', 'data_1300_10', 'data_1315'].map((n) => `${n}.parquet`);

@@ -127,7 +127,8 @@ Names in byte order are in time order, since `.` sorts before `_`.
 Files of firmware that does not follow this section yet have the boot name
 `data_HHMM_<boot>_<first>-<last>-<attempt>`, with the 32 hex boot id, the row sequence range and the file counter.
 They keep it, stay valid and still upload. A slot name never matches that form, so both can share a folder.
-A slot name drops those three facts, so the footer and the File Item carry them, see [File Item](#file-item).
+A file name is unique only within its day folder, so a tool that keys files uses the path or the Item `id`.
+A slot name drops the boot id, the row range and the counter, so the footer and the File Item carry them, see [File Item](#file-item).
 
 ### Find a file from the time
 
@@ -270,6 +271,7 @@ Every rule fits an ESP32-S3. Each needs one pass over the rows, sums in doubles 
 | Topic | Rule |
 | --- | --- |
 | Datetimes | RFC 3339 in UTC with `Z`. Whole seconds have no fraction, otherwise the microseconds with trailing zeros removed, such as `13:00:00.4123Z` |
+| Item `id` | With a slot name, the UTC date of the window as `YYYY-MM-DD`, `_` and the file name without its extension. With a boot name, the file name without its extension |
 | Item times | `start_datetime` and `end_datetime` are the smallest and largest `event_time_utc_us`, `datetime` is `null` |
 | Item `opensensor:sample_interval_s` | The footer `sample_interval_ms` ÷ 1000 |
 | Item slot fields | Only with a slot name. `opensensor:rotation_interval_s` is the footer `file.rotation_interval_s`, `opensensor:boot_id` the footer `firmware.boot_id`, `opensensor:sequence_range` the smallest and largest `sequence` of the rows, `opensensor:file_counter` the footer `file.counter` |
@@ -582,7 +584,10 @@ Class and bit field translations come from the template only. The owner config d
 
 ## File Item
 
-One Item describes one uploaded file. Its `id` is the file name without `.parquet`.
+One Item describes one uploaded file, and has its name with `.json`.
+Its `id` is the UTC date of the window, `_` and the file name without `.parquet`, such as `2026-10-24_data_1300`.
+A slot name comes back every day, and STAC asks for an `id` that is unique in its Collection.
+The `id` of an Item with a boot name is that name alone, since the boot id makes it unique.
 A file with no located row gets no Item. It is still uploaded with its footer, adds nothing to the Collection extent
 and is found only by listing the partition.
 
@@ -591,6 +596,7 @@ and is found only by listing the partition.
 | `stac_extensions` lists Table, Anonymized Location v1.0.0, the OpenSensor extension and this profile | MUST |
 | `stac_extensions` lists Grid v1.1.0 for a fixed Thing and leaves it out for a moving Thing | MUST |
 | `collection` names the Thing | MUST |
+| `id` is `YYYY-MM-DD_<file>` for a slot name and `<file>` for a boot name | MUST |
 | `opensensor:mobility` is set, the same value as in the Collection | MUST |
 | A fixed Thing's geometry is its H3 cell polygon, and `grid:code` is `H3-` plus the 15 character cell | MUST |
 | A moving Thing's geometry is the union of the H3 cells its rows visited, a Polygon or MultiPolygon, with no `grid:code` | MUST |

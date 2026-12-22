@@ -31,7 +31,7 @@ Status words mean the following.
 
 | Id | Decision | Status |
 | --- | --- | --- |
-| OD-2026-12-22-1 | File names are simple and predictable. The random boot id, the row range and the counter leave the file name and go to the footer and the File Item. A file is `data_HHMM`, its UTC window start. The contract adds `_02` to `_99` for a further file of one window, because a Thing that restarts in a window has rows in two files, and a second file under the same name would be refused by a create only store and would overwrite the first in any other. Files with earlier names stay valid. Boards do not write a day index `_items.json`. The version stays v0.1.0 per OD-2026-12-17-2. Firmware decision record 0007 has the board side, not built yet. See [File names](../PROFILE.md#file-names). | decided, firmware not built |
+| OD-2026-12-22-1 | File names are simple and predictable. The random boot id, the row range and the counter leave the file name and go to the footer and the File Item. A file is `data_HHMM`, its UTC window start. The contract adds `_02` to `_99` for a further file of one window, because a Thing that restarts in a window has rows in two files, and a second file under the same name would be refused by a create only store and would overwrite the first in any other. The Item `id` puts the UTC date before the file name, because `data_1300` comes back every day and STAC asks for an `id` that is unique in the Collection. Files with earlier names stay valid. Boards do not write a day index `_items.json`. The version stays v0.1.0 per OD-2026-12-17-2. Firmware decision record 0007 has the board side, not built yet. See [File names](../PROFILE.md#file-names). | decided, firmware not built |
 
 ## Owner decisions of 2026-12-17
 

@@ -88,6 +88,8 @@ See [PROFILE.md](PROFILE.md#writers).
   Change the builder and the PROFILE Canonical form table together.
 - The window start is floor(earliest row seconds / `rotation_interval_s`) × `rotation_interval_s`, from the smallest `event_time_utc_us`.
   File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300`.
+- The Item `id` of a slot name is `YYYY-MM-DD_data_HHMM`, unique in the Collection. A boot name is its own `id`. `itemIdOf` and
+  `fileNameOf` in `canonical.mjs` convert.
 - A further file of a window is `data_1300_02` and up. Older files keep the boot name `data_HHMM_<boot>_<first>-<last>-<attempt>`.
   `SLOT_NAME` and `BOOT_NAME` in `canonical.mjs` are the only copies of the two patterns in the scripts (OD-2026-12-22-1).
   `json-schema/profile.json` holds them again, so change both together.

@@ -233,7 +233,7 @@ export const planOf = async (store, host, { join: joining = false, drop = new Se
       const { errors } = validateDocument('collection.json', collection, regs);
       if (errors.length > 0) throw new Error(errors.join(', '));
       if (collection.id !== id) throw new Error(`its id ${collection.id} is not the one of its folder`);
-      build = (paths) => buildThingCatalogs(collection, paths.map((path) => ({ path, item: { id: basename(path, '.json') } })));
+      build = (paths) => buildThingCatalogs(collection, paths.map((path) => ({ path })));
       catalogs = build(items);
     } catch (e) {
       // Whatever a board uploads, one bad Collection never stops the other Things.

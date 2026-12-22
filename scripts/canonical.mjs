@@ -75,7 +75,13 @@ const HOURS = '(?:[01][0-9]|2[0-3])';
 export const SLOT_NAME = `data_${HOURS}(?:00|10|15|20|30|40|45|50)(?:_(?:0[2-9]|[1-9][0-9]))?`;
 export const BOOT_NAME = `data_${HOURS}[0-5][0-9]_[0-9a-f]{32}_[0-9]+-[0-9]+-[0-9]+`;
 export const FILE_NAME = `(?:${SLOT_NAME}|${BOOT_NAME})`;
-export const isSlotName = (id) => new RegExp(`^${SLOT_NAME}$`).test(id);
+export const isSlotName = (name) => new RegExp(`^${SLOT_NAME}$`).test(name);
+// A slot name comes back every day, and STAC asks for an id that is unique in the Collection.
+// So the Item id of a slot name starts with the UTC date of the window, 2026-10-24_data_1300. A boot name is the id itself.
+export const SLOT_ID = `[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])_${SLOT_NAME}`;
+export const itemIdOf = (name, window) => (isSlotName(name) ? `${window.toISOString().slice(0, 10)}_${name}` : name);
+// The file name, without its extension, that an Item id stands for.
+export const fileNameOf = (id) => (new RegExp(`^${SLOT_ID}$`).test(id) ? id.slice(11) : id);
 
 // The rotation windows the profile allows. Each divides 3600, so a window never crosses an hour or a day.
 export const ROTATIONS = [600, 900, 1800, 3600];
@@ -154,7 +160,7 @@ export const bboxOf = (geometry) => {
 export const buildItem = ({ file, rows, footer, template }) => {
   const match = new RegExp(`^(${FILE_NAME})\\.parquet$`).exec(file.name);
   if (!match) return { none: 'not a dated data_HHMM file' };
-  const id = match[1];
+  const name = match[1];
   const thing = footer?.thing?.id;
   const mobility = footer?.thing?.mobility;
   if (!thing || !mobility) return { none: 'no Thing id or mobility in the footer' };
@@ -175,11 +181,12 @@ export const buildItem = ({ file, rows, footer, template }) => {
   const end = Math.max(...times);
   // HHMM names the window that holds the earliest row, so data_1300 may start at 13:07 but data_1315 may not.
   const window = windowOf(start, rotation);
-  if (id.slice(5, 9) !== hhmmOf(window)) {
+  if (name.slice(5, 9) !== hhmmOf(window)) {
     return { none: `HHMM in the file name is not ${hhmmOf(window)}, the start of the window of its earliest row` };
   }
   // A slot name holds only the time, so its Item carries what the boot name used to hold.
-  const slot = isSlotName(id);
+  const slot = isSlotName(name);
+  const id = itemIdOf(name, window);
   const sequence = rows.sequence ?? [];
   if (slot && !Number.isInteger(footer.file.counter)) return { none: 'a slot name with no file.counter in the footer' };
   if (slot && (sequence.length !== times.length || sequence.some((s) => s === null || s === undefined))) {
@@ -204,7 +211,7 @@ export const buildItem = ({ file, rows, footer, template }) => {
   properties['anon:warning'] = WARNING[mobility];
 
   const data = {
-    href: `./${id}.parquet`,
+    href: `./${name}.parquet`,
     type: 'application/vnd.apache.parquet',
     roles: ['data'],
     title: DATA_TITLE,
@@ -234,7 +241,7 @@ export const buildItem = ({ file, rows, footer, template }) => {
       ],
       assets: { data },
     },
-    path: `${partitionOf(thing, window)}/${id}.json`,
+    path: `${partitionOf(thing, window)}/${name}.json`,
   };
 };
 

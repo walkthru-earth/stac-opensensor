@@ -7,7 +7,7 @@ import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { cellsToMultiPolygon, cellToBoundary, getResolution, gridDisk, isValidCell, latLngToCell } from 'h3-js';
 import {
-  FILE_NAME, RESOLUTION, TOLERANCE, bboxOf, differences, hhmmOf, isSlotName, windowOf,
+  FILE_NAME, RESOLUTION, TOLERANCE, bboxOf, differences, fileNameOf, isSlotName, itemIdOf, windowOf, hhmmOf,
 } from './canonical.mjs';
 
 const repo = new URL('../', import.meta.url);
@@ -344,17 +344,17 @@ export const before = (a, b) => {
   return fa.padEnd(width, '0') < fb.padEnd(width, '0');
 };
 
-// A File Item on its own. Its id is its file name and its data sits beside it.
+// A File Item on its own. Its id is its file name, after the date for a slot name, and its data sits beside it.
 export const itemErrors = (file, doc) => {
   const schema = [...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)];
   if (schema.length > 0) return schema;
   const errors = geometryErrors(doc);
   const stem = basename(file, '.json');
-  if (doc.id !== stem) {
-    errors.push(`id ${doc.id} is not the file name ${stem}`);
+  if (fileNameOf(doc.id) !== stem) {
+    errors.push(`id ${doc.id} is not that of the file name ${stem}`);
   }
-  if (doc.assets?.data?.href !== `./${doc.id}.parquet`) {
-    errors.push(`data href is not ./${doc.id}.parquet`);
+  if (doc.assets?.data?.href !== `./${stem}.parquet`) {
+    errors.push(`data href is not ./${stem}.parquet`);
   }
   if (before(doc.properties?.end_datetime, doc.properties?.start_datetime)) {
     errors.push('end_datetime is before start_datetime');
@@ -364,12 +364,15 @@ export const itemErrors = (file, doc) => {
 };
 // The rules of an Item with a slot name that profile.json cannot hold.
 export const slotErrors = (doc) => {
-  if (!isSlotName(doc.id)) return [];
+  const name = fileNameOf(doc.id);
+  if (!isSlotName(name)) return [];
   const errors = [];
   const props = doc.properties;
   const window = windowOf(Date.parse(props.start_datetime) * 1000, props['opensensor:rotation_interval_s']);
-  if (doc.id.slice(5, 9) !== hhmmOf(window)) {
+  if (name.slice(5, 9) !== hhmmOf(window)) {
     errors.push(`HHMM in the file name is not ${hhmmOf(window)}, the start of the rotation window of start_datetime`);
+  } else if (doc.id !== itemIdOf(name, window)) {
+    errors.push(`id ${doc.id} does not start with the UTC date of its rotation window`);
   }
   // One file holds rows of one boot, and a boot never repeats a sequence number.
   const [first, last] = props['opensensor:sequence_range'];

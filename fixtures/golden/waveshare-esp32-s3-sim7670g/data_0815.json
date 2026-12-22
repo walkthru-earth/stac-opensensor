@@ -8,7 +8,7 @@
     "https://walkthru-earth.github.io/stac-opensensor/v0.1.0/schema.json",
     "https://walkthru-earth.github.io/stac-opensensor/v0.1.0/profile.json"
   ],
-  "id": "data_0815",
+  "id": "2026-10-24_data_0815",
   "collection": "7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46",
   "geometry": {
     "type": "Polygon",
