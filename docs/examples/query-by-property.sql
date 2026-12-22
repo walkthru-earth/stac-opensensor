@@ -5,7 +5,9 @@
 -- 3. Each row then gives the value of its own file's column, or null when the gate fails.
 -- Run it with DuckDB from the root of this repository, duckdb -f docs/examples/query-by-property.sql
 -- For a real store set data to 's3://<bucket>/<prefix>/thing=*/year=*/month=*/day=*/*.parquet', with the secret its
--- AGENTS.md gives, and keep templates on a checkout of this repository.
+-- AGENTS.md gives. A row with no column_name means its template is not in the folder, or has no such column.
+-- A board can run a newer or older template than this repository holds. Then set templates to the template.href of the
+-- file's footer, or to a list, ['templates/*/*.json', 'https://...']. The digest check stays the same.
 SET TimeZone = 'UTC';
 SET VARIABLE data = 'fixtures/golden/*/*.parquet';
 SET VARIABLE templates = 'templates/*/*.json';
