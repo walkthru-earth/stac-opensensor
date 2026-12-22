@@ -387,8 +387,13 @@ export const buildRootCatalog = ({ id, title, description, updated, things }) =>
   ],
 });
 
-// README.md and AGENTS.md of a host Catalog, the root or one of a Thing.
-export const renderCatalogReadme = (catalog) => {
+// The line that marks a root README.md or AGENTS.md as the host's own, so the host may write it again.
+export const HOST_README_LINE = 'The catalog host wrote this Catalog from the files in the store.';
+export const HOST_AGENTS_LINE = 'This is an OpenSensor catalog. Each child is one Thing, a sensor device fixed in one place or moving.';
+
+// README.md and AGENTS.md of a host Catalog, the root or one of a Thing. waiting is the ids of the Things with files
+// in the store and no valid Collection. The root README names them, since the Catalog cannot link them.
+export const renderCatalogReadme = (catalog, waiting = []) => {
   const children = catalog.links.filter((l) => l.rel === 'child');
   const items = catalog.links.filter((l) => l.rel === 'item');
   return markdown([
@@ -400,6 +405,7 @@ export const renderCatalogReadme = (catalog) => {
     '',
     ...children.map((l) => `- [${escapeText(l.title)}](${l.href})`),
     ...(items.length > 0 ? [`- ${items.length} File ${items.length === 1 ? 'Item' : 'Items'}, listed as item links in [catalog.json](./catalog.json).`] : []),
+    ...(children.length + items.length === 0 ? ['- Nothing to link yet.'] : []),
     '',
     '## License',
     '',
@@ -408,8 +414,18 @@ export const renderCatalogReadme = (catalog) => {
     '## Provenance',
     '',
     'Each Thing board wrote its Parquet files, their File Items and its Collection.',
-    'The catalog host wrote this Catalog from the files in the store.',
+    HOST_README_LINE,
     '',
+    ...(waiting.length > 0 ? [
+      '## Things without a Collection',
+      '',
+      'These Things have files in this store and no valid `collection.json`.',
+      'Without it there is no license, no credit and no unit for their data, so this Catalog does not link them.',
+      'A Thing is linked once its board uploads a valid Collection.',
+      '',
+      ...waiting.map((id) => `- \`${id}\``),
+      '',
+    ] : []),
   ]);
 };
 
@@ -419,7 +435,7 @@ export const renderCatalogAgents = (catalog) => {
     `# ${escapeText(catalog.title)}, guide for AI agents`,
     '',
     root
-      ? 'This is an OpenSensor catalog. Each child is one Thing, a sensor device fixed in one place or moving.'
+      ? HOST_AGENTS_LINE
       : 'This Catalog only groups the File Items of one Thing by time. The data is described by its Thing Collection.',
     '',
     '## Access',

@@ -81,6 +81,11 @@ The next minor version ships together with regenerated firmware templates.
   and its board in `registry/boards.json`
 - `docs/examples/query-by-property.sql`, a DuckDB example that reads one quantity across boards by its `opensensor:property`.
   `npm run check-query` compares its result with the statistics of the golden Items for every property
+- `npm run catalog`, the catalog host job, issue #14. It lists a local folder or an S3 compatible store and writes the root,
+  year and month Catalogs with their README.md and AGENTS.md. It is a dry run without `--write`, see `docs/catalog-host.md`
+- A Thing with no valid Collection gets no link. The root README.md names it under `Things without a Collection`
+- A root Catalog MAY link other datasets beside its Things. `npm run validate` accepts such a child link when it is a relative
+  path below the root, and still refuses a malformed `thing=` link
 
 ### Changed
 
