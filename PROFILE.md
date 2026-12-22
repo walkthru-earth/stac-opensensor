@@ -116,7 +116,7 @@ A file name says when, and nothing else. A reader with a clock and the Thing UUI
 | --- | --- |
 | A Thing never gives one path to two files with different bytes, also after a card swap, a clock change or a lost upload ledger | MUST |
 | The first file of a window has no suffix, and each further file takes the next number | SHOULD |
-| A window has at most 99 files. A board that needs more reports an error and never reuses a name | MUST |
+| A board that cannot prove that a slot name is free, or that needs more than 99 files, uses the boot name below | MUST |
 | A reader accepts a missing number, such as `data_1300_03` with no `data_1300_02` | MUST |
 | A file keeps its name for ever. A board, an app and a host never rename one | MUST |
 
@@ -124,7 +124,7 @@ A window gets a further file when the board restarts, the owner flushes, moves t
 or the clock is set back. No row is held back or merged for the sake of one file.
 Names in byte order are in time order, since `.` sorts before `_`.
 
-Files of firmware that does not follow this section yet have the boot name
+Files of firmware that does not follow this section yet, and the rare file of that rule, have the boot name
 `data_HHMM_<boot>_<first>-<last>-<attempt>`, with the 32 hex boot id, the row sequence range and the file counter.
 They keep it, stay valid and still upload. A slot name never matches that form, so both can share a folder.
 A file name is unique only within its day folder, so a tool that keys files uses the path or the Item `id`.
@@ -135,7 +135,7 @@ A slot name drops the boot id, the row range and the counter, so the footer and 
 A reader needs HTTP GET, the store address and the Thing UUID, and never a listing.
 
 1. Read `thing=<uuid>/collection.json`. `opensensor:rotation_interval_s` is the window length and `updated` is how far the uploads are.
-2. A window that starts after `updated` is not uploaded yet.
+2. A window that starts after `updated` is not uploaded yet. A file without a location is the exception, since it has no Item to move `updated`.
 3. Otherwise GET `data_HHMM.json`, then `data_HHMM_02.json`, `data_HHMM_03.json` and so on, and stop after two in a row are missing.
 4. When the first two are missing, the Thing published no Item for that window.
    Ask for the `.parquet` names too when files without a location matter, since they get no Item.

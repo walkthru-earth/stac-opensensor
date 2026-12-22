@@ -15,7 +15,8 @@ The next minor version ships together with regenerated firmware templates.
 - File names a reader can work out from the time, OD-2026-12-22-1. A data file is `data_HHMM.parquet`, the UTC start of its
   rotation window, and a further file of the same window is `data_HHMM_02.parquet` to `_99`. Its File Item has the same name with `.json`,
   and its `id` starts with the UTC date, `2026-10-24_data_1300`, so it stays unique in the Collection.
-  Files with the earlier name `data_HHMM_<boot>_<first>-<last>-<attempt>` stay valid and are never renamed
+  Files with the earlier name `data_HHMM_<boot>_<first>-<last>-<attempt>` stay valid and are never renamed.
+  A board still uses that name when it cannot prove that a slot name is free
 - `opensensor:rotation_interval_s`, `opensensor:boot_id`, `opensensor:sequence_range` and `opensensor:file_counter` in the File Item
   of a slot name, and `opensensor:rotation_interval_s` in the Collection. An Item with an earlier name has none of them
 - Footer `file.counter`, the number of the file within its boot. It was only in the file name before
