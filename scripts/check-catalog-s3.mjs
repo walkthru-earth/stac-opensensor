@@ -112,5 +112,5 @@ test('a listing of more than one page is read to its end', async () => {
   const folder = 'thing=00000000-0000-4000-8000-000000000000/year=2026/month=01/day=01';
   const names = Array.from({ length: 1005 }, (_, i) => `${folder}/data_0000_${'0'.repeat(32)}_${i}-${i}-0.json`);
   while (names.length > 0) await Promise.all(names.splice(0, 50).map((name) => put(name, '{}')));
-  assert.match(run(), /it has no collection\.json\. It has 1005 File Items/);
+  assert.match(run(), /has 1005 File Items and no collection\.json/);
 });
