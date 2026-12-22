@@ -1,7 +1,7 @@
 # Cairo bike sensor
 
-A moving Thing, Waveshare ESP32-S3-SIM7670G-4G V2.0 with Plantower PMS5003T and Analog Devices MAX17048. Each Item is
-one Parquet file of 10 second samples.
+A moving Thing, Waveshare ESP32-S3-SIM7670G-4G V2.0 with Plantower PMS5003T, Sensirion SEN63C, Sensirion SPS30 and
+Analog Devices MAX17048. Each Item is one Parquet file of 10 second samples.
 
 ## Data
 
@@ -81,6 +81,32 @@ one Parquet file of 10 second samples.
 | `gauge_hibernating` | int32 | `{boolean}` | auxiliaryInformation | Battery gauge hibernating |
 | `battery_health_state` | int32 | `{code}` | auxiliaryInformation | Battery health |
 | `battery_minutes_to_empty` | int32 | `min` | auxiliaryInformation | Battery time to empty |
+| `sen6x_status` | int32 | `{code}` | qualityInformation | Environmental sensor status |
+| `sen6x_device_status` | int64 | `{bitmask}` | qualityInformation | Environmental sensor status flags |
+| `pm1_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SEN63C PM1 mass concentration |
+| `pm25_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SEN63C PM2.5 mass concentration |
+| `pm4_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SEN63C PM4 mass concentration |
+| `pm10_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SEN63C PM10 mass concentration |
+| `sen6x_temperature_c` | float | `Cel` | physicalMeasurement | SEN63C air temperature |
+| `sen6x_humidity_percent` | float | `%` | physicalMeasurement | SEN63C relative humidity |
+| `co2_ppm` | int32 | `[ppm]` | physicalMeasurement | Carbon dioxide |
+| `sen6x_nc05_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SEN63C PM0.5 number concentration |
+| `sen6x_nc1_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SEN63C PM1 number concentration |
+| `sen6x_nc25_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SEN63C PM2.5 number concentration |
+| `sen6x_nc4_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SEN63C PM4 number concentration |
+| `sen6x_nc10_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SEN63C PM10 number concentration |
+| `sps30_status` | int32 | `{code}` | qualityInformation | SPS30 particle sensor status |
+| `sps30_device_status` | int64 | `{bitmask}` | qualityInformation | SPS30 status flags |
+| `sps30_pm1_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SPS30 PM1 mass concentration |
+| `sps30_pm25_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SPS30 PM2.5 mass concentration |
+| `sps30_pm4_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SPS30 PM4 mass concentration |
+| `sps30_pm10_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | SPS30 PM10 mass concentration |
+| `sps30_nc05_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SPS30 PM0.5 number concentration |
+| `sps30_nc1_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SPS30 PM1 number concentration |
+| `sps30_nc25_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SPS30 PM2.5 number concentration |
+| `sps30_nc4_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SPS30 PM4 number concentration |
+| `sps30_nc10_per_cm3` | float | `{particles}/cm3` | physicalMeasurement | SPS30 PM10 number concentration |
+| `sps30_typical_particle_size_um` | float | `um` | physicalMeasurement | SPS30 typical particle size |
 
 ## Reading
 
@@ -106,9 +132,9 @@ Credit Cairo bike sensor owner when you use the data.
 
 - Producer Cairo bike sensor owner. Host Cairo bike sensor owner, <https://example.com/cairo-bike-sensor>.
 - Measured by the board the
-  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/f64f5ed2e98470433ddf74bc982e276018c5f581/docs/shared/templates/waveshare-esp32-s3-sim7670g/a8605aafb6f76b794e9e7fb32927be6d203afeeb14527206c0e49c1eb0436809.json)
+  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b50f93e510163cd7d151db253d67b0e0cde55852/docs/shared/templates/waveshare-esp32-s3-sim7670g/b872d333e2f680b18069dcb0c308d5595f62bf7146a4c7739317551f6ed0e5d8.json)
   describes.
 - Columns from the
-  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/91c776a17ecadc91f0bd51523c30f691cb9ff5ba/firmware/esp-idf-waveshare-sim7670g/logger/telemetry_fields.inc).
+  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/295f1224996a82be63252065590680302719eb66/firmware/esp-idf-waveshare-sim7670g/logger/telemetry_fields.inc).
 - The board wrote this README, the [Collection](./collection.json) and every File Item.
 - Locations are H3 resolution 8 cells, never the device position.

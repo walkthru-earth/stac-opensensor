@@ -33,33 +33,43 @@ for (const name of readdirSync(golden, { recursive: true }).filter((n) => n.ends
     decode(value)::JSON->>'$.template.sha256' AS template FROM parquet_kv_metadata('${path}') WHERE decode(key) = 'opensensor'`);
   const { 'table:row_count': rows, 'table:columns': columns } = item.assets.data;
   for (const { name: column, statistics } of columns) {
-    const { 'opensensor:property': property, unit } = columnsOf.get(template).find((c) => c.name === column);
+    const { 'opensensor:property': property, 'opensensor:procedure': procedure, unit } = columnsOf.get(template).find((c) => c.name === column);
     if (!property) continue;
     if (!expected.has(property)) expected.set(property, []);
-    expected.get(property).push({ thing, column, unit, rows, statistics });
+    expected.get(property).push({ thing, column, procedure, unit, rows, statistics });
   }
 }
 
 let compared = 0;
 for (const [property, entries] of expected) {
   const result = await query(setVariable(SQL, 'property', property));
-  for (const { thing, column, unit, rows, statistics } of entries) {
+  // One row for each column and no other, so two sensors of one property never merge.
+  if (result.filter((r) => r.column_name !== null).length !== entries.length) {
+    errors.push(`${property} gives ${result.length} rows for ${entries.length} columns`);
+  }
+  for (const { thing, column, procedure, unit, rows, statistics } of entries) {
     // Every golden file lies in one UTC hour, so each column gives one row.
     const got = result.filter((r) => r.thing === thing && r.column_name === column);
     const percent = got.length === 1 ? round2((100 * Number(got[0].valid_rows)) / rows) : undefined;
     if (got.length !== 1 || Number(got[0].row_count) !== rows || percent !== statistics.valid_percent
-      || got[0].unit !== (unit ?? null)
+      || got[0].unit !== (unit ?? null) || got[0].procedure !== procedure
       || Math.abs((got[0].mean ?? 0) - (statistics.mean ?? 0)) > 0.0051) {
-      errors.push(`${property} of ${thing} ${column} gives ${JSON.stringify(got)}, the Item has ${JSON.stringify({ unit, rows, ...statistics })}`);
+      errors.push(`${property} of ${thing} ${column} gives ${JSON.stringify(got)}, the Item has ${JSON.stringify({ procedure, unit, rows, ...statistics })}`);
     }
     compared += 1;
   }
 }
 
-// The point of the example, one property under two column names in one result.
-const names = new Set((await query(SQL)).map((r) => r.column_name));
-if (!SQL.includes(PM25) || [...names].sort().join() !== 'pm25_atmospheric_ug_m3,pm25_mass_ug_m3') {
+// The point of the example, one property under several column names in one result.
+const pm25 = await query(SQL);
+const names = new Set(pm25.map((r) => r.column_name));
+if (!SQL.includes(PM25) || [...names].sort().join() !== 'pm25_atmospheric_ug_m3,pm25_mass_ug_m3,sps30_pm25_mass_ug_m3') {
   errors.push(`the PM2.5 example gives the columns ${[...names]}`);
+}
+// Three sensors of one board measure PM2.5. Each has its own row, told apart by procedure, with a mean of its own.
+const sensors = pm25.filter((r) => r.board === 'waveshare-esp32-s3-sim7670g');
+if (sensors.map((r) => r.procedure).sort().join() !== 'pms5003t,sen63c,sps30' || new Set(sensors.map((r) => r.mean)).size !== 3) {
+  errors.push(`the three PM2.5 sensors of one board do not stay apart, ${JSON.stringify(sensors)}`);
 }
 // A file whose template is missing stays visible, with no column name and no value.
 const partial = await query(setVariable(SQL, 'templates', 'templates/m5stack-cores3/*.json'));
