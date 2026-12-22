@@ -80,25 +80,25 @@ test('a new File Item changes only its month, and other JSON in a day folder is 
   const dir = boardStore(t);
   write(dir);
   const month = `${OSU}/year=2026/month=10`;
-  const names = ['data_1300_02.json', 'data_1315.json', `data_1330_${'0'.repeat(32)}_1-9-0.json`];
+  const names = ['data_1300_02.json', 'data_1315.json', 'data_1330_47.json'];
   for (const name of names) writeFileSync(join(dir, month, 'day=24', name), '{}');
   for (const other of ['_items.json', 'items.json', 'data_index.json', 'data_unsynced_1.json',
     'data_1300_01.json', 'data_1305.json', 'data_1300_2.json',
-    `data_9999_${'0'.repeat(32)}_1-9-0.json`, `../day=99/data_1300_${'0'.repeat(32)}_1-9-0.json`]) {
+    'data_9999.json', '../day=99/data_1300.json', `data_1300_${'0'.repeat(32)}_1-9-0.json`]) {
     mkdirSync(dirname(join(dir, month, 'day=24', other)), { recursive: true });
     writeFileSync(join(dir, month, 'day=24', other), '{}');
   }
   assert.deepEqual(wrote(write(dir)), [`${month}/README.md`, `${month}/catalog.json`]);
   const items = readJson(dir, month, 'catalog.json').links.filter((l) => l.rel === 'item');
   assert.deepEqual(items.map((l) => l.href), ['data_1300.json', ...names].map((name) => `./day=24/${name}`));
-  assert.deepEqual(items.map((l) => l.title), ['13:00 UTC', '13:00 UTC, file 2', '13:15 UTC', '13:30 UTC']
+  assert.deepEqual(items.map((l) => l.title), ['13:00 UTC', '13:00 UTC, file 2', '13:15 UTC', '13:30 UTC, file 47']
     .map((at) => `24 October 2026, window from ${at}`));
 });
 
 test('an Item from a year the Collection does not link yet is reported', (t) => {
   const dir = boardStore(t);
   mkdirSync(join(dir, OSU, 'year=2027/month=01/day=01'), { recursive: true });
-  writeFileSync(join(dir, OSU, `year=2027/month=01/day=01/data_0000_${'0'.repeat(32)}_1-9-0.json`), '{}');
+  writeFileSync(join(dir, OSU, `year=2027/month=01/day=01/data_0000.json`), '{}');
   assert.match(write(dir), new RegExp(`${OSU} has 1 File Items from a year`));
   walk(dir);
 });
@@ -167,7 +167,7 @@ test('a published Thing keeps its link until --drop names it', (t) => {
 // A published store with two months, two Items in the first.
 const published = (t) => {
   const dir = boardStore(t);
-  const item = (month, day, hhmm) => `${OSU}/year=2026/month=${month}/day=${day}/data_${hhmm}_${'0'.repeat(32)}_1-9-0.json`;
+  const item = (month, day, hhmm) => `${OSU}/year=2026/month=${month}/day=${day}/data_${hhmm}.json`;
   const added = [item('10', '24', '1315'), item('11', '01', '0000')];
   for (const path of added) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });

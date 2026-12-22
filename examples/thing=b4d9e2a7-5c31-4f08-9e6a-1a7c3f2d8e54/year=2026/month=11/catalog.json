@@ -32,7 +32,7 @@
     },
     {
       "rel": "item",
-      "href": "./day=14/data_0900_c81d4e2f9a3b47d6b0e5f1a2c7d93e48_1-90-0.json",
+      "href": "./day=14/data_0900.json",
       "type": "application/geo+json",
       "title": "14 November 2026, window from 09:00 UTC"
     }

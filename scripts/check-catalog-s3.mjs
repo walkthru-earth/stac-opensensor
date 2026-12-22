@@ -109,8 +109,10 @@ test('a root that another writer changed after the read is not overwritten', asy
 });
 
 test('a listing of more than one page is read to its end', async () => {
-  const folder = 'thing=00000000-0000-4000-8000-000000000000/year=2026/month=01/day=01';
-  const names = Array.from({ length: 1005 }, (_, i) => `${folder}/data_0000_${'0'.repeat(32)}_${i}-${i}-0.json`);
+  const two = (n) => String(n).padStart(2, '0');
+  const folder = 'thing=00000000-0000-4000-8000-000000000000/year=2026/month=01';
+  const names = Array.from({ length: 1005 }, (_, i) => `${folder}/day=${two(1 + Math.floor(i / 96))}`
+    + `/data_${two(Math.floor(i / 4) % 24)}${two((i % 4) * 15)}.json`);
   while (names.length > 0) await Promise.all(names.splice(0, 50).map((name) => put(name, '{}')));
   assert.match(run(), /has 1005 File Items and no collection\.json/);
 });

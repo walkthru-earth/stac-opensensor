@@ -13,8 +13,10 @@ This folder is one OpenSensor Thing, `7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46`. Its
   `https://cairo-bike-sensor.s3.eu-central-1.amazonaws.com/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=YYYY/month=MM/day=DD/<file>.parquet`.
 - `<file>` is `data_HHMM`, the UTC start of its 15 minute window. More files of the window are `data_HHMM_02`,
   `data_HHMM_03` and so on.
-- To find them without a listing, ask for each `.parquet` in turn and stop after two in a row are missing.
-- Only a listing finds every file. An older file has a boot id in its name. A file can arrive weeks late, so list again.
+- Without a listing, ask for each `.parquet` in turn and stop after two in a row are missing. This is a quick look.
+  Numbers can be skipped, so it can miss a file. Only a listing finds every file.
+- `updated` in collection.json counts only files with an Item, and a file can arrive weeks late. List the day folders
+  again.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
 - GDAL opens one file at a time as
   `/vsis3/cairo-bike-sensor/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=YYYY/month=MM/day=DD/<file>.parquet`

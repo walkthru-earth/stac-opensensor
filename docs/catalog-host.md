@@ -72,8 +72,12 @@ The `Catalog Dry Run` workflow of this repository runs the job by hand on a publ
 - On S3 each write is conditional, `If-Match` or `If-None-Match`. When another writer changed the file, the run stops with an error.
   Run it again. A store that ignores these headers has no such guard.
 - In a local folder it does not write through a symlink and skips a Thing folder that is one.
-- A File Item is a file named `data_HHMM.json` or `data_HHMM_02.json` and up in a day folder,
-  or with the earlier name `data_HHMM_<boot>_<first>-<last>-<attempt>.json`. Any other JSON there is ignored.
+- A File Item is a file named `data_HHMM.json` or `data_HHMM_02.json` and up in a day folder. Any other JSON there is ignored.
+  It gets no `item` link and stays in the store.
+  A month that was published with only such files keeps its link, and the run warns about it. To take it out, move the month
+  folder with its `catalog.json` away by hand and run with `--drop <uuid>`.
+- Run the job from the current version of this repository. An older copy does not know these names and leaves them out of
+  the month Catalogs. The files stay in the store, and the next run of the current job links them again.
 - It reads the names of the File Items and not their content. `npm run validate` checks an Item.
 - It writes no `thumbnail.png` and no `items.parquet` yet.
 
