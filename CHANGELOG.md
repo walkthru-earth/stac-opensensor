@@ -87,6 +87,9 @@ The next minor version ships together with regenerated firmware templates.
   A published link is never removed because a listing misses its target. `--drop <uuid>` takes out the dead links of one Thing
 - A root Catalog MAY link other datasets beside its Things. `npm run validate` accepts such a child link when it is a relative
   path below the root, and still refuses a malformed `thing=` link
+- Property registry entries for the SEN63C and SPS30 on the Waveshare board, firmware PR #308. They are the PM0.5, PM1, PM2.5, PM4
+  and PM10 number concentrations in `{particles}/cm3`, `typical_particle_size` in `um` and `particle_sensor_device_status_flags`.
+  Their labels are English only until a speaker has checked the Arabic, issue #28
 
 ### Changed
 

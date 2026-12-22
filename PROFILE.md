@@ -490,8 +490,10 @@ A user's own overrides, such as a renamed card or a hidden column, stay in the a
 
 [registry/properties.json](registry/properties.json) holds one entry per `opensensor:property` URI that a bundled template uses,
 and entries for common measurements a new board may use, such as air pressure and NO2.
-Each entry has a `label` and `definition` in English, and may have a `short_label`. Every `short_label` present has Arabic,
-and so does the `label` of each measurement a card shows, such as temperature, PM2.5, CO2 and battery charge.
+Each entry has a `label` and `definition` in English, and may have a `short_label`.
+Measurements a card shows, such as temperature, PM2.5, CO2 and battery charge, also have Arabic.
+A newer entry, such as the particle number concentrations, stays English until a speaker has checked its Arabic.
+A client falls back to the English text when a label lacks the user's language.
 Diagnostic and device labels stay English.
 It also has an optional `symbol`, the `group`, an optional ASCII UCUM `unit` the templates use, default `decimals` and an optional default `scale`.
 [registry/scales.json](registry/scales.json) holds the shared scales by id.
