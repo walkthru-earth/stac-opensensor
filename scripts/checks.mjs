@@ -171,12 +171,22 @@ export const columnRegistryErrors = (doc, registry) => {
   return errors;
 };
 
-// The columns of a template against the column registry. The templates of before OD-2026-12-22-2 have boot_id_hi and
-// their own ids. They pass until the firmware build replaces them, then this exception goes.
+// The four templates of before OD-2026-12-22-2, by firmware.dict. They have boot_id_hi and their own ids. They pass until
+// the firmware build replaces them, then this list goes. Never add a digest.
+const OLD_TEMPLATES = new Set([
+  '336d7e6c887e32ec5f6c8daf707883a3da584868dae01a9ce310f8745fe50309',
+  'b872d333e2f680b18069dcb0c308d5595f62bf7146a4c7739317551f6ed0e5d8',
+  'c0d0e077186369e6bb68ec598748a538f3d781012cb101ff1d73423ebdd19243',
+  'ebe7a1c200fb2e94d94df6dd6bb1bde8a6633fa6efe34b48e2d833de8bb727db',
+]);
+export const isOldTemplate = (doc) => OLD_TEMPLATES.has(doc.firmware?.dict);
+
+// The columns of a template against the column registry.
 export const templateColumnErrors = (doc, columnRegistry) => {
   const columns = columnsOf(doc);
-  if (columns.some((c) => c.name === 'boot_id_hi')) return [];
-  const errors = [];
+  if (isOldTemplate(doc)) return [];
+  const errors = COMMON_COLUMNS.filter((name) => !columns.some((c) => c.name === name))
+    .map((name) => `no column ${name}, a column of every board`);
   for (const column of columns) {
     if (!Object.hasOwn(columnRegistry.columns, column.name)) {
       errors.push(`column ${column.name} is not in registry/columns.json`);
@@ -193,12 +203,15 @@ export const templateColumnErrors = (doc, columnRegistry) => {
   return errors;
 };
 
-// A footer on its own. A prefix points at the columns of one sensor, so no two sensors share it.
+// A footer on its own. A prefix points at the columns of one sensor, so no two sensors share it. The main sensor has the
+// empty one and goes first. A board where only a second sensor answered has no main sensor.
 export const footerErrors = (doc) => {
   const schema = schemaErrors(schemas.footer, doc);
   if (schema.length > 0) return schema;
   const prefixes = doc.sensors.map((s) => s.prefix);
-  return new Set(prefixes).size === prefixes.length ? [] : ['two sensors have the same prefix'];
+  const errors = new Set(prefixes).size === prefixes.length ? [] : ['two sensors have the same prefix'];
+  if (prefixes.indexOf('') > 0) errors.push('the main sensor, with the empty prefix, is not first');
+  return errors;
 };
 
 // A board template on its own. The dictionary link must carry the digest the firmware block names.

@@ -122,7 +122,7 @@
       }
     },
     "clock": {
-      "description": "The clock anchor of the last row of the file. The time since boot of a row is event_time_utc_us - anchor_utc_us + anchor_mono_us.",
+      "description": "The clock anchor of the last row of the file. The time since boot of a row is event_time_utc_us - anchor_utc_us + anchor_mono_us, less exact for rows before a small clock correction.",
       "type": "object",
       "required": ["anchor_utc_us", "anchor_mono_us"],
       "properties": {
@@ -139,7 +139,7 @@
       }
     },
     "sensors": {
-      "description": "The particle, gas and climate sensors that wrote this file, the main one first. No two entries have the same prefix.",
+      "description": "The particle, gas and climate sensors that answered since boot. The main one has the empty prefix and goes first. It is absent when only a second sensor answered. No two entries have the same prefix.",
       "type": "array",
       "items": {
         "type": "object",
@@ -161,7 +161,7 @@
             "minLength": 1
           },
           "serial": {
-            "description": "Serial number the owner entered. Never one the board read from the sensor, since that would name the hardware for ever.",
+            "description": "Serial number the owner entered. Never one the board read from the sensor, since that would name the hardware for ever. A new one starts a new file.",
             "type": "string",
             "minLength": 1
           }

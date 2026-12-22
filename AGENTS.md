@@ -90,7 +90,7 @@ See [PROFILE.md](PROFILE.md#writers).
   `event_time_utc_us`.
 - Readers drop repeats by Thing, `boot_id` and `sequence`, never by time.
 - A column name has one meaning, type, unit and `field_id` on every board, from [registry/columns.json](registry/columns.json).
-  Append only. Never change, remove or use again a name or an id. Templates with `boot_id_hi` are older and pass until refreshed.
+  Append only. Never change, remove or use again a name or an id. The four older templates pass by digest until refreshed.
   File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300`.
 - The Item `id` is `YYYY-MM-DD_data_HHMM`, unique in the Collection. `itemIdOf` and
   `fileNameOf` in `canonical.mjs` convert.

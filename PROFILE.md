@@ -206,6 +206,8 @@ WHERE year = 2026 AND month = 10 AND day = 24;
 ```
 
 A name means one thing on every board, see [Shared columns](#shared-columns). So one query reads PM2.5 from every Thing.
+The queries below are for files of that column list. A file with `boot_id_hi` is older and has no `sensor_status`, so the
+filter would drop its rows with no message. Keep older files in another place, or read them by property, see the end of this part.
 
 ```sql
 SET TimeZone = 'UTC';
@@ -224,12 +226,17 @@ GROUP BY ALL ORDER BY ALL;
   A board never fills a plain name from a second sensor, since the series would change instrument with no mark in the row.
   A reader who accepts a mix writes `coalesce(pm25_ug_m3, sen6x_pm25_ug_m3, sps30_pm25_ug_m3)` and leaves the status filter
   out, because each of these values is null unless its own sensor is valid. A Waveshare V2 with only a SEN63C needs this.
+  Only a Waveshare V2 has the last two columns. With no V2 file under the glob DuckDB does not find them and the query fails,
+  so name only the columns the files have.
 - Plantower and Sensirion values come from different instruments. The footer `sensors` names the model of each file.
+  The main sensor is the entry with the empty prefix. With no such entry `main_sensor` is null.
 
 ```sql
 SELECT * FROM read_parquet('**/*.parquet', union_by_name = true, filename = true)
-JOIN (SELECT file_name AS filename, decode(value)::JSON->>'$.sensors[0].model' AS main_sensor
-      FROM parquet_kv_metadata('**/*.parquet') WHERE decode(key) = 'opensensor') USING (filename);
+JOIN (SELECT file_name AS filename, (footer->>'$.sensors[*].model')[
+        list_position(footer->>'$.sensors[*].prefix', '')] AS main_sensor
+      FROM (SELECT file_name, decode(value)::JSON AS footer
+            FROM parquet_kv_metadata('**/*.parquet') WHERE decode(key) = 'opensensor')) USING (filename);
 ```
 
 A tool that must also know units, gates and columns of other boards maps them by `opensensor:property`,
@@ -563,7 +570,7 @@ which all four boards of today have.
 
 | Column | Type | Meaning |
 | --- | --- | --- |
-| `event_time_utc_us` | int64 | UTC start of the reading, microseconds |
+| `event_time_utc_us` | int64 | UTC start of the reading, microseconds. In Parquet it MUST be `TIMESTAMP(MICROS, UTC)`, so readers see a time and not a number |
 | `boot_id` | int64 | First 64 bits of the boot id. `printf('%016x', boot_id)` in DuckDB gives the first 16 characters of the footer value |
 | `sequence` | int32 | Sample number since boot. A gap is a lost row |
 | `time_source` | uint8 | Who set the clock, 1 phone, 2 clock chip, 3 network |
@@ -582,7 +589,7 @@ Notes on the others.
 
 **Not built yet.** The copies in `templates/`, `fixtures/` and `examples/` still have the columns of before, with
 `boot_id_hi`, `h3_resolution` and ids by position. The firmware build generates the new templates, and they replace these copies.
-Those templates have the column `boot_id_hi`, and by that the checks let them pass until then.
+The checks know those four templates by their digest and let them pass until then. Any other template must follow the list.
 
 ## Display hints
 
@@ -838,7 +845,7 @@ A file stands alone, so a writer can build its Thing Collection and Item from th
 | template | object | **REQUIRED**. `href`, an immutable URL, and `sha256`, the SHA-256 of the exact template bytes, equal to the template link `file:checksum` without `1220` |
 | acquisition | object | **REQUIRED**. `sample_interval_ms` and `time_semantics`, plus optional `config_id`, `config` and `calibration_id` |
 | clock | object | **REQUIRED**. `anchor_utc_us` and `anchor_mono_us`, the clock anchor of the last row, see below |
-| sensors | array | **REQUIRED**. One entry per particle, gas or climate sensor, the main one first. `model`, `prefix`, plus optional `firmware` and `serial` |
+| sensors | array | **REQUIRED**. One entry per particle, gas or climate sensor that answered since boot. The main one, if it is there, goes first. `model`, `prefix`, plus optional `firmware` and `serial` |
 | health | object | **REQUIRED**. Board values at file close. `heap_min_free_bytes`, `psram_free_bytes`, `rows_dropped`, `sample_deadlines_missed`, `storage_errors`, `queue_high_water`, plus optional `sensor_checksum_errors`, `sensor_length_errors` and `sensor_error` |
 | file | object | **REQUIRED**. `rotation_interval_s`, always 900, `counter`, the number of the file within its boot from 0, `row_groups`, `row_group_rows_max`, `compression` and `purpose` |
 
@@ -853,14 +860,19 @@ Three version strings sit in a footer and each means something different.
 `clock` holds one moment in two clocks, UTC and microseconds since boot. The time since boot of any row is
 `event_time_utc_us - anchor_utc_us + anchor_mono_us`. Use it for the settling time of a sensor, `opensensor:settle_s`.
 When a clock was wrong, the anchor of a later good file of the same boot gives the true time of the earlier rows.
-A clock correction above 2 seconds starts a new file, so one anchor per file is exact to 2 seconds at worst.
+The result is exact for the rows after the last clock correction in the file. For an earlier row it is off by the sum of the
+corrections that came after it. A correction above 2 seconds starts a new file, so each of them is small, but there is no fixed
+limit for the sum. In 2,470 files the largest error was 1.08 seconds, small next to a settling time of minutes.
+To know if a row is settled, use the sensor status, which the board sets from its own clock.
 
 `sensors` tells which columns a model wrote. `prefix` is the start of their names and empty for the main sensor.
+A Waveshare V2 with only a SEN63C has one entry, with the prefix `sen6x_`, and no main sensor.
 Each template column also names its sensor in `opensensor:procedure`, which is the exact answer for a name such as `co2_ppm`.
 A SEN63C reports its model. A Plantower does not, so there `model` is the one the firmware was built for,
 and a swap for another Plantower shows at most in `firmware`.
 `serial` is one the owner entered. A board MUST NOT publish a serial it read from a sensor, because that would name
 the hardware for ever, also after a factory reset gave the Thing a new id.
+A new `serial` starts a new file, as a new `deployment_id` does, so one footer never covers two units.
 
 A counter in `health` runs since boot. A file that lost its footer in a power cut has none of these three members.
 

@@ -64,10 +64,10 @@ const registryErrors = (doc) => shared.registryErrors(doc, registry);
 
 // 1. Templates
 const checkTemplate = (doc) => shared.checkTemplate(doc, { registry, scaleRegistry, columnRegistry });
-// A template of the new columns has exactly the columns of its board.
+// A template has exactly the columns of its board, except the old ones checks.mjs lists.
 const boardColumnErrors = (doc, board) => {
+  if (shared.isOldTemplate(doc)) return [];
   const names = columnsOf(doc).map((c) => c.name);
-  if (names.includes('boot_id_hi')) return [];
   const want = columnRegistry.boards[board] ?? [];
   return [...want.filter((n) => !names.includes(n)).map((n) => `${board} has no column ${n}`),
     ...names.filter((n) => !want.includes(n)).map((n) => `${board} does not list column ${n} in registry/columns.json`)];
@@ -792,6 +792,9 @@ const brokenFooters = {
   'two sensors of one prefix': (doc) => {
     doc.sensors.push({ model: 'SPS30', prefix: doc.sensors[0].prefix });
   },
+  'the main sensor after a second one': (doc) => {
+    doc.sensors.unshift({ model: 'SEN63C', prefix: 'sen6x_' });
+  },
   'no health': (doc) => {
     delete doc.health;
   },
@@ -839,7 +842,7 @@ for (const name of footerFiles) {
 
   // Rows of the new columns, with one boot_id and no h3_resolution.
   const lean = structuredClone(fixture);
-  lean.rows.boot_id = lean.rows.boot_id_hi;
+  lean.rows.boot_id ??= lean.rows.boot_id_hi;
   for (const name of ['boot_id_hi', 'boot_id_lo', 'h3_resolution']) delete lean.rows[name];
   report(fixture.path, checkRows(lean).map((e) => `rows of the new columns fail, ${e}`));
   const otherBoot = structuredClone(lean);
@@ -873,6 +876,8 @@ for (const name of footerFiles) {
     mutate(doc);
     mustFail(file, `a column registry with ${what}`, shared.columnRegistryErrors(doc, registry), expect);
   }
+  // The shared check, which npm run validate uses too, finds a missing common column on its own.
+  mustFail(file, 'a template with no columns', shared.templateColumnErrors({}, columnRegistry), 'no column boot_id,');
   for (const [board, names] of Object.entries(columnRegistry.boards)) {
     const template = () => ({
       item_assets: {
@@ -891,6 +896,7 @@ for (const name of footerFiles) {
       'an int64 sequence': [(c) => { c[2].type = 'int64'; }, 'type int64 is not int32'],
       'an old column name': [(c) => { c[7].name = 'pms_status'; }, 'pms_status is not in registry/columns.json'],
       'a missing column': [(c) => { c.pop(); }, 'has no column'],
+      'boot_id_hi in place of boot_id': [(c) => { c[1].name = 'boot_id_hi'; }, 'boot_id_hi is not in registry/columns.json'],
     };
     for (const [what, [mutate, expect]] of Object.entries(brokenTemplates)) {
       const doc = template();
