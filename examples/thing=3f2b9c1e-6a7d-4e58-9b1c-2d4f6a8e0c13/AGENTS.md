@@ -13,8 +13,10 @@ This folder is one OpenSensor Thing, `3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13`. Its
   `https://data.source.coop/walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=YYYY/month=MM/day=DD/<file>.parquet`.
 - `<file>` is `data_HHMM`, the UTC start of its 15 minute window. More files of the window are `data_HHMM_02`,
   `data_HHMM_03` and so on.
-- To find them without a listing, ask for each `.parquet` in turn and stop after two in a row are missing.
-- Only a listing finds every file. An older file has a boot id in its name. A file can arrive weeks late, so list again.
+- Without a listing, ask for each `.parquet` in turn and stop after two in a row are missing. This is a quick look.
+  Numbers can be skipped, so it can miss a file. Only a listing finds every file.
+- `updated` in collection.json counts only files with an Item, and a file can arrive weeks late. List the day folders
+  again.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
 - GDAL opens one file at a time as
   `/vsis3/walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=YYYY/month=MM/day=DD/<file>.parquet`

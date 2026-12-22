@@ -7,7 +7,7 @@ import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { cellsToMultiPolygon, cellToBoundary, getResolution, gridDisk, isValidCell, latLngToCell } from 'h3-js';
 import {
-  FILE_NAME, RESOLUTION, TOLERANCE, bboxOf, differences, fileNameOf, isSlotName, itemIdOf, SLOT_S, windowOf, hhmmOf,
+  FILE_NAME, RESOLUTION, TOLERANCE, bboxOf, differences, fileNameOf, itemIdOf, SLOT_S, windowOf, hhmmOf,
 } from './canonical.mjs';
 
 const repo = new URL('../', import.meta.url);
@@ -210,9 +210,8 @@ const ringsOf = (geometry) => {
 // polygonToCells is not used, as its time grows with the bounds of a polygon times its positions. A long thin
 // polygon or a ring with many positions could hold it for minutes.
 //
-// MAX_CELLS is a hard cap that does not grow with the number of positions. One file covers at most one hour, as
-// rotation_interval_s is at most 3600. A moving Thing writes the cell of each fix, so a file has at most one cell
-// per fix, and a path crosses about one resolution 8 cell per 0.8 km. 10000 cells is more than 3600 fixes at one
+// MAX_CELLS is a hard cap that does not grow with the number of positions. One file covers at most 15 minutes. A moving Thing writes the cell of each fix, so a file has at most one cell
+// per fix, and a path crosses about one resolution 8 cell per 0.8 km. 10000 cells is more than 900 fixes at one
 // per second, or 8000 km of path. A fixed Thing has one cell. A cell has 6 corners and up to 4 more where it
 // crosses an icosahedron edge, which bounds the positions.
 export const MAX_CELLS = 10000;
@@ -344,7 +343,7 @@ export const before = (a, b) => {
   return fa.padEnd(width, '0') < fb.padEnd(width, '0');
 };
 
-// A File Item on its own. Its id is its file name, after the date for a slot name, and its data sits beside it.
+// A File Item on its own. Its id is the UTC date and its file name, and its data sits beside it.
 export const itemErrors = (file, doc) => {
   const schema = [...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)];
   if (schema.length > 0) return schema;
@@ -362,10 +361,9 @@ export const itemErrors = (file, doc) => {
   errors.push(...slotErrors(doc));
   return [...errors, ...itemLinkErrors(doc)];
 };
-// The rules of an Item with a slot name that profile.json cannot hold.
+// The rules of the name and its fields that profile.json cannot hold.
 export const slotErrors = (doc) => {
   const name = fileNameOf(doc.id);
-  if (!isSlotName(name)) return [];
   const errors = [];
   const props = doc.properties;
   const window = windowOf(Date.parse(props.start_datetime) * 1000, SLOT_S);
@@ -381,45 +379,16 @@ export const slotErrors = (doc) => {
   }
   return errors;
 };
-// The link and form rules of a File Item. itemErrors runs them after the schemas pass. profile.json refuses a
-// mixed Item too, so these rules are tested on their own, with the schemas left out.
+// The link rules of a File Item. The month Catalog of the host is the parent, so Portolan finds an item link to every Item.
 export const itemLinkErrors = (doc) => {
   const errors = [];
-  // The month Catalog of the host is the parent, so Portolan finds an item link to every Item.
-  // An Item of the earlier form keeps the Collection as its parent, see ITEM_PARENTS.
-  for (const [rel, href] of Object.entries(ITEM_LINKS).filter(([rel]) => rel !== 'parent')) {
-    if (!doc.links.some((l) => l.rel === rel && l.href === href)) errors.push(`${rel} link is not ${href}`);
-  }
-  const form = itemFormOf(doc);
-  if (!form) {
-    errors.push(`parent link is not ${ITEM_PARENTS.current}, or ${ITEM_PARENTS.earlier} in the earlier form`);
-  } else if (form === 'earlier' && (doc.assets?.data?.title !== undefined || doc.assets?.data?.description !== undefined)) {
-    errors.push('an earlier form Item, whose parent is the Collection, has a data asset title or description');
+  for (const [rel, href] of Object.entries(ITEM_LINKS)) {
+    const links = doc.links.filter((l) => l.rel === rel);
+    if (links.length !== 1 || links[0].href !== href) errors.push(`${rel} link is not one link to ${href}`);
   }
   return errors;
 };
 export const ITEM_LINKS = { root: '../../../../catalog.json', parent: '../catalog.json', collection: '../../../collection.json' };
-
-// The two File Item forms of v0.1.0, told apart by the parent href. Every new Item MUST use the current form,
-// whose parent is the month Catalog and whose data asset has a title and a description.
-// The earlier form, written before the Portolan layout, has the Collection as its parent and neither.
-// Boards and apps upload earlier Items unchanged, so a store laid out for the current form holds both.
-export const ITEM_PARENTS = { current: '../catalog.json', earlier: '../../../collection.json' };
-// 'current', 'earlier', or undefined when the Item has no single parent link of either form.
-export const itemFormOf = (doc) => {
-  const parents = (doc?.links ?? []).filter((l) => l?.rel === 'parent');
-  if (parents.length !== 1) return undefined;
-  return Object.keys(ITEM_PARENTS).find((form) => ITEM_PARENTS[form] === parents[0].href);
-};
-// The earlier form of a current form Item, which is what buildItem wrote before the Portolan layout.
-// A reader rebuilds an earlier Item with buildItem and then this.
-export const earlierItemOf = (item) => {
-  const doc = structuredClone(item);
-  delete doc.assets.data.title;
-  delete doc.assets.data.description;
-  doc.links.find((l) => l.rel === 'parent').href = ITEM_PARENTS.earlier;
-  return doc;
-};
 
 // The Portolan rules of a Thing Collection that the profile schema cannot hold. PROFILE.md, Portolan, has them.
 export const PORTOLAN = 'https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json';

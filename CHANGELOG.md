@@ -16,11 +16,11 @@ The next minor version ships together with regenerated firmware templates.
   15 minute window, so `MM` is 00, 15, 30 or 45. A further file of the same window is `data_HHMM_02.parquet` to `_99`.
   Its File Item has the same name with `.json`,
   and its `id` starts with the UTC date, `2026-10-24_data_1300`, so it stays unique in the Collection.
-  Files with the earlier name `data_HHMM_<boot>_<first>-<last>-<attempt>` stay valid and are never renamed.
-  A board still uses that name when it cannot prove that a slot name is free
-- `opensensor:boot_id`, `opensensor:sequence_range` and `opensensor:file_counter` in the File Item of a slot name.
-  An Item with an earlier name has none of them
-- Footer `file.counter`, the number of the file within its boot. It was only in the file name before
+  It is the only name form. The schema refuses an Item whose `id` or data `href` has a boot id. No code renames or deletes
+  a file with another name, it is ignored. A board that cannot prove which numbers of a window are used takes a random free
+  number from 10 to 89
+- `opensensor:boot_id`, `opensensor:sequence_range` and `opensensor:file_counter`, required in the File Item
+- Footer `file.counter`, required, the number of the file within its boot
 - Display hints on columns. Core `title` and `description`, `opensensor:title_i18n` and `opensensor:description_i18n` maps,
   `opensensor:decimals` and `opensensor:group`, in templates and Collections
 - `opensensor:primary` names the main metric column of a template or Collection, and a template MAY carry `opensensor:scales`
@@ -106,7 +106,7 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Changed
 
-- The CoreS3 and Waveshare example and golden files have slot names. The CrowPanel ones keep a boot name, so both forms are tested.
+- The example and golden files of the three boards have the new names.
   The CoreS3 and CrowPanel rows gain the `sequence` column. The month Catalog titles a further file of a window with `, file 2`
 - Readers drop repeated rows by Thing, boot id and `sequence`, and no longer by Thing and time. After a clock correction two
   real rows can have the same time. The example query does so too
@@ -132,13 +132,11 @@ The next minor version ships together with regenerated firmware templates.
   The old bytes stay in git history at their pinned commits and are identified by their SHA-256 (`desc`).
   The `first_template` description in `json-schema/registry.json` says so
 - The File Item `parent` link is `../catalog.json`, the month Catalog, instead of the Collection.
-  Its data asset gains `title` and `description`, required in this form
-- Two v0.1.0 File Item forms, OD-2026-12-17-2. The `parent` href is how a reader tells them apart.
-  The current form has `../catalog.json` and a data `title` and `description`, and every new Item MUST use it.
-  The earlier form has `../../../collection.json` and neither. `check-profile`, `npm run validate` and the profile schema
-  accept both and refuse an Item that mixes them. `earlierItemOf` in `scripts/checks.mjs` rebuilds the earlier form,
-  and `itemLinkErrors` holds the link and form rules that `itemErrors` runs after the schemas.
-  The extension and profile URLs stay `/v0.1.0/`, because a v0.2.0 would move every firmware board template
+  Its data asset gains `title` and `description`, both required. The profile schema refuses any other `parent`
+- Footer `file.rotation_interval_s` is always 900
+- `itemLinkErrors` in `scripts/checks.mjs` holds the link rules that `itemErrors` runs after the schemas.
+  The extension and profile URLs stay `/v0.1.0/`, because a v0.2.0 would move every firmware board template.
+  The v0.1.0 schemas served on the web do not change. They refuse the new names until the next release
 - Differences since commit 204365f9, the last commit the firmware copied, for consumers that rebuild documents.
   - File Item. Only the `parent` link and the data asset `title` and `description`, nothing else
   - Thing Collection. `buildCollection` takes the owner `target` instead of `prefix`, and returns nothing for an invalid target

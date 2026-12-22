@@ -89,18 +89,16 @@ and [CONTRIBUTING.md](CONTRIBUTING.md#1-claim-a-board-slug) says how a new board
 `<dict>` is the 64 hex digest of the firmware dictionary. The footer holds it as `dictionary.sha256` and the template as `firmware.dict`.
 A template is keyed by `<dict>` because one schema can ship with several dictionaries.
 
-Only dated `data_HHMM` files are published. Unsynced, benchmark and other board paths stay on the device.
+Only dated `data_HHMM` files are published. Any other name is not a data file of this profile.
+Readers, boards, apps and hosts ignore it, and never rename or delete it.
 A board closes a file at the end of every rotation window and uploads a file only when its window is not the one in use.
 The window is 15 minutes on every board and cannot be set. It divides an hour, so a window never crosses an hour or a day,
 and the date of the window is the date of its earliest row.
-Older files with a [boot name](#file-names) can have a window of 600, 900, 1800 or 3600 s, which is
-`file.rotation_interval_s` in their footer. Their window start uses that number.
 While a Thing is online, the newest data is about one window old. After a time offline it can be weeks old.
 More than one file may share a window, after a reboot for example. Readers order rows by time.
 The Thing id, the boot id and `sequence` together identify a row. Readers drop repeats by those three and never by time,
 because after a clock correction two real rows can have the same time.
 The boot id is in the columns `boot_id_hi` and `boot_id_lo` and in the footer `firmware.boot_id`.
-Files written before the board knew UTC time get no Item until they are reconciled.
 Day or longer roll-ups are derived products under a separate prefix, never inside `thing=<uuid>/`.
 
 ### File names
@@ -121,29 +119,29 @@ A file name says when, and nothing else. A reader with a clock and the Thing UUI
 | --- | --- |
 | A Thing never gives one path to two files with different bytes, also after a card swap, a clock change or a lost upload ledger | MUST |
 | The first file of a window has no suffix, and each further file takes the next number | SHOULD |
-| A board that cannot prove that a slot name is free, or that needs more than 99 files, uses the boot name below | MUST |
-| A reader accepts a missing number, such as `data_1300_03` with no `data_1300_02` | MUST |
+| A board that cannot prove which numbers of a window are used takes a random free number from 10 to 89 | MUST |
+| A board that has no number left up to 99 keeps the file, reports an error and does not publish it | MUST |
+| A reader accepts a missing number, such as `data_1300_03` with no `data_1300_02`, or only `data_1300_47` | MUST |
 | A file keeps its name for ever. A board, an app and a host never rename one | MUST |
 
 A window gets a further file when the board restarts, the owner flushes or moves the Thing,
 or the clock is set back. No row is held back or merged for the sake of one file.
 Names in byte order are in time order, since `.` sorts before `_`.
 
-Files of firmware that does not follow this section yet, and the rare file of that rule, have the boot name
-`data_HHMM_<boot>_<first>-<last>-<attempt>`, with the 32 hex boot id, the row sequence range and the file counter.
-They keep it, stay valid and still upload. A slot name never matches that form, so both can share a folder.
 A file name is unique only within its day folder, so a tool that keys files uses the path or the Item `id`.
-A slot name drops the boot id, the row range and the counter, so the footer and the File Item carry them, see [File Item](#file-item).
+The boot id, the row range and the file counter are in the footer and the File Item, see [File Item](#file-item).
 
 ### Find a file from the time
 
 A reader needs HTTP GET, the store address and the Thing UUID, and never a listing.
 
-1. Read `thing=<uuid>/collection.json`. `updated` is how far the uploads are.
-2. A window that starts after `updated` is normally not uploaded yet. A file without a location does not move
-   `updated`, so it can be there before. Neither would a file that a phone uploads, which no app does today.
+1. Read `thing=<uuid>/collection.json`. `updated` is the end of the newest uploaded file **that has an Item**.
+2. A window that starts after `updated` is normally not uploaded yet. A file with no Item does not move `updated`,
+   so it can be there before. Neither would a file that a phone uploads, which no app does today.
+   List the day folder to find such files.
 3. For any other window GET `data_HHMM.parquet`, then `data_HHMM_02.parquet`, `data_HHMM_03.parquet` and so on,
-   and stop after two in a row are missing.
+   and stop after two in a row are missing. **This is a quick look and not a complete one.** A board can skip numbers,
+   so a file behind two missing numbers is not found. Only a listing or the glob is complete.
 4. When the first two are missing, treat the window as empty for now and ask again later.
 
 Look for the `.parquet` and not for the `.json`. A file with no location has no Item, so it is in no Item list and in
@@ -152,7 +150,6 @@ no month Catalog, and only its own name or a listing finds it. When there is an 
 A missing file answers 404. Amazon S3 answers 403 instead to a reader that may not list the bucket.
 Neither answer says whether the file is late, was never written or will never come.
 `updated` follows the board clock, so after a clock error it can be ahead of the uploads.
-Only a listing or the glob is complete. It also finds boot names and a file behind two missing numbers.
 
 A file can arrive late, after days without a network, from internal flash or from an older card. There is no upper limit.
 In one real store 250 of 343 files came more than a day late, and in another Thing 502 files came 23 to 30 days late.
@@ -245,8 +242,8 @@ but the Collection does not list it in its extent until the board learns of that
 
 The File Item travels with its Parquet file, so the data `href` is relative, `./<file>.parquet`.
 Its links are relative too. `root` is `../../../../catalog.json`, `parent` is `../catalog.json`, the month Catalog,
-and `collection` is `../../../collection.json`. An Item written before the Portolan layout has the Collection as its
-`parent`, see [File Item forms](#file-item-forms).
+and `collection` is `../../../collection.json`. On a card or in a phone archive there is no
+month Catalog, so `parent` does not resolve there. Readers of those copies read Items by path.
 A standalone owner bucket has the same links. Its owner runs the catalog host tool on it, see [Catalog host documents](#catalog-host-documents).
 
 The board fills the Thing Collection from four sources.
@@ -290,10 +287,10 @@ Every rule fits an ESP32-S3. Each needs one pass over the rows, sums in doubles 
 | Topic | Rule |
 | --- | --- |
 | Datetimes | RFC 3339 in UTC with `Z`. Whole seconds have no fraction, otherwise the microseconds with trailing zeros removed, such as `13:00:00.4123Z` |
-| Item `id` | With a slot name, the UTC date of the window as `YYYY-MM-DD`, `_` and the file name without its extension. With a boot name, the file name without its extension |
+| Item `id` | The UTC date of the window as `YYYY-MM-DD`, `_` and the file name without its extension |
 | Item times | `start_datetime` and `end_datetime` are the smallest and largest `event_time_utc_us`, `datetime` is `null` |
 | Item `opensensor:sample_interval_s` | The footer `sample_interval_ms` ÷ 1000 |
-| Item slot fields | Only with a slot name. `opensensor:boot_id` is the footer `firmware.boot_id`, `opensensor:sequence_range` the smallest and largest `sequence` of the rows, `opensensor:file_counter` the footer `file.counter` |
+| Item boot, rows and counter | `opensensor:boot_id` is the footer `firmware.boot_id`, `opensensor:sequence_range` the smallest and largest `sequence` of the rows, `opensensor:file_counter` the footer `file.counter` |
 | Statistics columns | Every column whose role is `physicalMeasurement` or `modelResult` and whose type is numeric, int8 to uint64, float or double, in template order, and only columns the file has |
 | Statistics entry | `name`, `type` and `statistics`, nothing else. `table:columns` is left out when no column qualifies |
 | Counted rows | The value is not null, is finite after a float32 value is widened exactly to a double, and passes `opensensor:valid_when`. A gate on a missing or null column fails. `opensensor:settle_s` does not remove rows |
@@ -304,7 +301,7 @@ Every rule fits an ESP32-S3. Each needs one pass over the rows, sums in doubles 
 | Item `stac_extensions` | Table, File, Grid for a fixed Thing only, Anonymized Location, the OpenSensor extension, this profile, in that order |
 | Item `links` | `root`, `parent` to `../catalog.json`, `collection`, in that order, each with type `application/json` |
 | Item data asset | `href`, `type` `application/vnd.apache.parquet`, `roles` `["data"]`, `title` `Parquet data file`, `description` `One rotation window of the Thing samples, one row per sample, with a native GEOMETRY point column.`, `file:size`, `file:checksum`, `table:row_count` and the statistics |
-| Item properties | `datetime`, `start_datetime`, `end_datetime`, `opensensor:mobility`, `opensensor:sample_interval_s`, the three slot fields with a slot name, `grid:code` for a fixed Thing, `anon:size`, `anon:warning` |
+| Item properties | `datetime`, `start_datetime`, `end_datetime`, `opensensor:mobility`, `opensensor:sample_interval_s`, `opensensor:boot_id`, `opensensor:sequence_range`, `opensensor:file_counter`, `grid:code` for a fixed Thing, `anon:size`, `anon:warning` |
 | Geometry | The steps in [File Item](#file-item). H3 C 4.5.0 is the reference, the version the firmware vendors and h3-js 4.5.0 wraps |
 | Collection `stac_extensions` | Table, CF, Classification, File, Partition, Storage v2.0.0 when the target has a scheme, Contacts when the owner gives a contact, Portolan v0.3.0, the OpenSensor extension, this profile, in that order |
 | Collection `title` and `description` | The owner's, else the template `title` and `A <mobility> Thing, <template title>. Each Item is one Parquet file of <interval> second samples.` |
@@ -326,11 +323,10 @@ Every rule fits an ESP32-S3. Each needs one pass over the rows, sums in doubles 
 | Collection `opensensor:primary` | The owner's, else the template's, else left out |
 | Collection `opensensor:scales` | The template's scales overlaid by the owner's, keeping only ids a column names. Left out when none is named |
 
-A file gets no Item when its name is not a dated `data_HHMM` name of either form, its footer has no Thing id or mobility, it has no rows,
+A file gets no Item when its name is not a [file name](#file-names) of this profile, its footer has no Thing id or mobility, it has no rows,
 a row has no UTC time, no row is located, a cell is not resolution 8, or a fixed Thing file holds more than one cell.
-It also gets none when its name or partition is not the rotation window of its earliest row,
-or its footer `rotation_interval_s` is not 600, 900, 1800 or 3600.
-A file with a slot name also gets none when that number is not 900, its footer has no `file.counter` or a row has no `sequence`.
+It also gets none when its name or partition is not the window of its earliest row, its footer `rotation_interval_s` is not 900,
+its footer has no `file.counter` or a row has no `sequence`.
 A null or zero `h3_cell_id` is not located.
 
 ## Thing Collection
@@ -604,8 +600,7 @@ Class and bit field translations come from the template only. The owner config d
 
 One Item describes one uploaded file, and has its name with `.json`.
 Its `id` is the UTC date of the window, `_` and the file name without `.parquet`, such as `2026-10-24_data_1300`.
-A slot name comes back every day, and STAC asks for an `id` that is unique in its Collection.
-The `id` of an Item with a boot name is that name alone, since the boot id makes it unique.
+`data_1300` comes back every day, and STAC asks for an `id` that is unique in its Collection.
 A file with no located row gets no Item. It is still uploaded with its footer, adds nothing to the Collection extent
 and is found only by listing the partition.
 
@@ -614,7 +609,7 @@ and is found only by listing the partition.
 | `stac_extensions` lists Table, Anonymized Location v1.0.0, the OpenSensor extension and this profile | MUST |
 | `stac_extensions` lists Grid v1.1.0 for a fixed Thing and leaves it out for a moving Thing | MUST |
 | `collection` names the Thing | MUST |
-| `id` is `YYYY-MM-DD_<file>` for a slot name and `<file>` for a boot name | MUST |
+| `id` is `YYYY-MM-DD_<file>` | MUST |
 | `opensensor:mobility` is set, the same value as in the Collection | MUST |
 | A fixed Thing's geometry is its H3 cell polygon, and `grid:code` is `H3-` plus the 15 character cell | MUST |
 | A moving Thing's geometry is the union of the H3 cells its rows visited, a Polygon or MultiPolygon, with no `grid:code` | MUST |
@@ -626,12 +621,11 @@ and is found only by listing the partition.
 | `assets.data` is the Parquet file with role `data` and `table:row_count` | MUST |
 | `assets.data` `href` is relative, `./<file>.parquet` | MUST |
 | `root`, `parent` and `collection` links are relative | MUST |
-| A new Item's `parent` is the month Catalog `../catalog.json` and its `assets.data` has a `title` and a `description` | MUST |
-| A reader MUST accept an Item of the earlier form, `parent` `../../../collection.json` and no data `title` or `description` | MUST |
+| `parent` is the month Catalog `../catalog.json`, and `assets.data` has a `title` and a `description` | MUST |
+| A writer uploads an Item only after the store holds its Parquet file with the bytes the Item describes | MUST |
 | `assets.data` carries `file:size` and a SHA-256 multihash `file:checksum` of the uploaded bytes, with File v2.1.0 listed | MUST |
 | `opensensor:sample_interval_s` is the footer `sample_interval_ms` ÷ 1000 | MUST |
-| An Item with a slot name has `opensensor:boot_id`, `opensensor:sequence_range` and `opensensor:file_counter` | MUST |
-| An Item with a boot name has none of those three | MUST |
+| `opensensor:boot_id`, `opensensor:sequence_range` and `opensensor:file_counter` are set | MUST |
 | Measurement columns carry core `statistics` for the file, as in [Canonical form](#canonical-form) | MUST |
 
 Geometry is built the same way by every writer, so a regenerated Item is equal to the board's.
@@ -656,7 +650,7 @@ A row counts when its value is finite and passes `opensensor:valid_when`. [Canon
 
 ### Boot, rows and counter
 
-These three fields hold what the boot name used to say, so a reader of the JSON alone can order the files of a window and see gaps.
+The file name holds only the time. With these three fields a reader of the JSON alone can order the files of a window and see gaps.
 
 | Field | From | Use |
 | --- | --- | --- |
@@ -664,33 +658,12 @@ These three fields hold what the boot name used to say, so a reader of the JSON 
 | `opensensor:sequence_range` | Rows, column `sequence` | Within one boot, a next file that does not start one higher means rows of another file or missing rows, see below |
 | `opensensor:file_counter` | Footer `file.counter` | Within one boot, a missing number is a file this reader has not seen, see below |
 
-A gap in the counter or in the row range is a reason to look further. The missing file can have a boot name, have no Item because
+A gap in the counter or in the row range is a reason to look further. The missing file can have no Item because
 it has no location, still be on its way, or never have been finished. A GET for the next name does not find the first,
 so look in a listing, or in the month Catalog for a file that has an Item. For a reader with only HTTP GET this gap is the only sign.
 
-The window length is not a field, since it is 15 minutes for every slot name.
+The window length is not a field, since it is 15 minutes for every file.
 Each is one value and not a list, since each file has its own Item and holds rows of one boot.
-
-### File Item forms
-
-A v0.1.0 File Item comes in two forms, and its `parent` href tells them apart.
-No other field differs, so a reader picks the builder by that href.
-
-| Form | `parent` | Data asset `title` and `description` | Written by |
-| --- | --- | --- | --- |
-| Current | `../catalog.json`, the month Catalog | Present, the texts in [Canonical form](#canonical-form) | Every new Item. A writer MUST use this form |
-| Earlier | `../../../collection.json`, the Collection | Absent | Boards and apps before the Portolan layout |
-
-A finalized sidecar is never rewritten, so a board and the app upload an earlier Item unchanged.
-A store laid out for the current form holds both, and the month Catalog lists an `item` link to each.
-An earlier Item's `parent` still resolves there, since the Collection sits three folders up.
-On a card or in a phone archive there is no month Catalog, so the current `parent` does not resolve there.
-Readers on those copies read sidecars by path and never follow `parent`.
-
-To rebuild an earlier Item, build the current one with `buildItem`, then drop the data `title` and `description`
-and set `parent` to `../../../collection.json`. `earlierItemOf` in `scripts/checks.mjs` does that.
-`npm run check-profile` and `npm run validate` accept both forms, and refuse an Item that mixes them.
-The next minor version, which ships with new firmware templates, MAY drop the earlier form.
 
 ## Location
 
@@ -788,11 +761,11 @@ A file stands alone, so a writer can build its Thing Collection and Item from th
 | --- | --- | --- |
 | version | string | **REQUIRED**. The shared version, `0.1.` then the patch, such as `"0.1.0"`, see [Versioning](#versioning) |
 | thing | object | **REQUIRED**. `id` (the Thing UUID), `device_id`, `board` (the slug used in template paths), `mobility` (`fixed` or `moving`), and optional `deployment_id` |
-| firmware | object | **REQUIRED**. `version`, `schema` and `boot_id` (32 hex characters, the same token as in a boot name) |
+| firmware | object | **REQUIRED**. `version`, `schema` and `boot_id` (32 hex characters) |
 | dictionary | object | **REQUIRED**. `sha256` equals `firmware.dict` in the template, plus optional `version` and `uri` |
 | template | object | **REQUIRED**. `href`, an immutable URL, and `sha256`, the SHA-256 of the exact template bytes, equal to the template link `file:checksum` without `1220` |
 | acquisition | object | **REQUIRED**. `sample_interval_ms` and `time_semantics`, plus optional `config_id`, `config` and `calibration_id` |
-| file | object | **REQUIRED**. `rotation_interval_s`, 900 with a [slot name](#file-names) and else one of 600, 900, 1800 or 3600, `row_groups`, `row_group_rows_max`, `compression` and `purpose`. `counter`, the number of the file within its boot from 0, is required with a slot name |
+| file | object | **REQUIRED**. `rotation_interval_s`, always 900, `counter`, the number of the file within its boot from 0, `row_groups`, `row_group_rows_max`, `compression` and `purpose` |
 
 Three version strings sit in a footer and each means something different.
 
@@ -943,7 +916,7 @@ They share one root Catalog here to keep the example small. In a real store the 
 | [examples/thing=7c1e4b9a…/collection.json](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/collection.json) | Moving Thing Collection |
 | [examples/thing=7c1e4b9a…/…/data_0815.json](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=2026/month=10/day=24/data_0815.json) | Moving File Item, three cells, earliest row 08:17:20 in the 08:15 window |
 | [examples/thing=b4d9e2a7…/collection.json](examples/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/collection.json) | Fixed CrowPanel Collection with display hints and a main metric |
-| [examples/thing=b4d9e2a7…/…/data_0900_….json](examples/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=2026/month=11/day=14/data_0900_c81d4e2f9a3b47d6b0e5f1a2c7d93e48_1-90-0.json) | CrowPanel File Item, the first rows still warming up, with a boot name as written before slot names |
+| [examples/thing=b4d9e2a7…/…/data_0900.json](examples/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=2026/month=11/day=14/data_0900.json) | CrowPanel File Item, the first rows still warming up |
 | [footers/m5stack-cores3.json](footers/m5stack-cores3.json) | CoreS3 footer of the fixed Item's file |
 | [footers/waveshare-esp32-s3-sim7670g.json](footers/waveshare-esp32-s3-sim7670g.json) | Waveshare footer of the moving Item's file |
 | [footers/elecrow-crowpanel-epaper-42.json](footers/elecrow-crowpanel-epaper-42.json) | CrowPanel footer of its Item's file |

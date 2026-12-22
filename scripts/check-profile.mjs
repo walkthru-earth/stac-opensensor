@@ -176,15 +176,13 @@ const rebuildCollection = (doc, items) => {
 };
 
 // 4. Items
-// The boot id of an Item, a property beside a slot name and part of a boot name.
-const bootOf = (item) => item.properties?.['opensensor:boot_id'] ?? item.id.split('_')[2];
 const checkItem = (file, doc, collection, footer) => {
   const errors = [...shared.itemErrors(file, doc), ...checkLinks(file, doc)];
   if (!collection || collection.id !== doc.collection) {
     errors.push('collection link does not reach the Collection named by collection');
     return errors;
   }
-  if (!footer || footer.thing?.id !== doc.collection || bootOf(doc) !== footer.firmware?.boot_id) {
+  if (!footer || footer.thing?.id !== doc.collection || doc.properties['opensensor:boot_id'] !== footer.firmware?.boot_id) {
     errors.push('no footer of this Thing and boot');
     return errors;
   }
@@ -230,9 +228,7 @@ const rebuildItem = (file, doc, fixture) => {
   const entry = templates.get(`1220${fixture.footerDoc.template?.sha256}`);
   const built = buildItem({ file: fixture.file, rows: fixture.rows, footer: fixture.footerDoc, template: entry?.doc });
   if (!built.item) return [`the rows give no Item, ${built.none}`];
-  // A reader picks the builder by the parent href. An earlier form Item is buildItem made earlier.
-  const canonical = shared.itemFormOf(doc) === 'earlier' ? shared.earlierItemOf(built.item) : built.item;
-  const errors = differences(canonical, doc).map((d) => `not the canonical Item, ${d}`);
+  const errors = differences(built.item, doc).map((d) => `not the canonical Item, ${d}`);
   if (!file.endsWith(built.path)) errors.push(`the canonical path is ${built.path}`);
   return errors;
 };
@@ -370,7 +366,7 @@ const checkFooter = (doc, latest = true) => {
     if (collection['opensensor:sample_interval_s'] * 1000 !== doc.acquisition?.sample_interval_ms) {
       warn(doc.thing.id, 'footer sample_interval_ms differs from the template default in the Collection');
     }
-    if (!items.some(([, item]) => item.collection === doc.thing.id && bootOf(item) === doc.firmware?.boot_id)) {
+    if (!items.some(([, item]) => item.collection === doc.thing.id && item.properties['opensensor:boot_id'] === doc.firmware?.boot_id)) {
       errors.push('no Item of this Thing carries firmware.boot_id');
     }
   }
@@ -579,7 +575,7 @@ const noItem = {
   'a rotation of 1200 s': (f) => {
     f.footerDoc.file.rotation_interval_s = 1200;
   },
-  'a slot name with a rotation of 1800 s': (f) => {
+  'a rotation of 1800 s': (f) => {
     f.footerDoc.file.rotation_interval_s = 1800;
   },
   'a data_1310 name, a slot is always 15 minutes': (f) => {
@@ -596,19 +592,22 @@ const noItem = {
   'a data_1305 name, no window starts there': (f) => {
     f.file.name = 'data_1305.parquet';
   },
-  'a slot name with no file.counter in the footer': (f) => {
+  'a name with a boot id': (f) => {
+    f.file.name = `data_1300_${f.footerDoc.firmware.boot_id}_2881-2970-0.parquet`;
+  },
+  'no file.counter in the footer': (f) => {
     delete f.footerDoc.file.counter;
   },
-  'a slot name with a negative file.counter': (f) => {
+  'a negative file.counter': (f) => {
     f.footerDoc.file.counter = -1;
   },
-  'a slot name with no boot id in the footer': (f) => {
+  'no boot id in the footer': (f) => {
     delete f.footerDoc.firmware.boot_id;
   },
-  'a slot name with no sequence column': (f) => {
+  'no sequence column': (f) => {
     delete f.rows.sequence;
   },
-  'a slot name with a row that has no sequence': (f) => {
+  'a row that has no sequence': (f) => {
     f.rows.sequence[3] = null;
   },
 };
@@ -628,8 +627,7 @@ const noItem = {
   if (!built.item) report(file, [`data_1300 rows that start at 13:07 give no Item, ${built.none}`]);
 }
 
-// The two name forms. A further file of a window ends in _02 to _99 and gets an Item of its own.
-// A file named before slot names keeps its boot name, and its Item has none of the three slot fields.
+// The name form. A further file of a window ends in _02 to _99 and gets an Item of its own.
 {
   const [file, item, fixture] = itemOf('fixed');
   const { doc: template } = templates.get(`1220${fixture.footerDoc.template.sha256}`);
@@ -639,16 +637,10 @@ const noItem = {
   const second = build('data_1300_02');
   report(file, second ? checkItem(file.replace('data_1300', 'data_1300_02'), second, collectionOf(file, item), fixture.footerDoc)
     .map((e) => `a data_1300_02 Item fails, ${e}`) : ['data_1300_02 gives no Item']);
-  const bootName = `data_1300_${fixture.footerDoc.firmware.boot_id}_2881-2970-0`;
-  const old = build(bootName);
-  const oldErrors = (doc) => checkItem(file.replace('data_1300', bootName), doc, collectionOf(file, item), fixture.footerDoc);
-  report(file, old ? oldErrors(old).map((e) => `a boot name Item fails, ${e}`) : ['a boot name gives no Item']);
   for (const key of slotFields) {
     const without = structuredClone(item);
     delete without.properties[key];
-    mustFail(file, `a slot name Item with no ${key}`, schemaErrors(profile, without), key);
-    mustFail(file, `a boot name Item with ${key}`, schemaErrors(profile,
-      { ...old, properties: { ...old.properties, [key]: item.properties[key] } }));
+    mustFail(file, `an Item with no ${key}`, schemaErrors(profile, without), key);
   }
   const broken = {
     'a short boot id': ['opensensor:boot_id', '0f3a'],
@@ -665,15 +657,23 @@ const noItem = {
     JSON.parse(JSON.stringify(item).replaceAll('data_1300', 'data_1310'))));
   // The date in the id keeps it unique, since data_1300 comes back every day.
   for (const [what, id] of [['no date in its id', 'data_1300'], ['the next date in its id', '2026-10-25_data_1300']]) {
-    mustFail(file, `a slot name Item with ${what}`, shared.itemErrors(file, { ...item, id }));
+    mustFail(file, `an Item with ${what}`, shared.itemErrors(file, { ...item, id }));
   }
-  // profile.json alone refuses a bare slot name as the id, so it cannot pass as a boot name with no slot fields.
-  const bare = { ...item, id: 'data_1300', properties: { ...item.properties } };
-  for (const key of slotFields) delete bare.properties[key];
-  mustFail(file, 'a bare slot name id with no slot fields, by profile.json', schemaErrors(profile, bare));
+  // profile.json alone refuses a name with a boot id, in the id, in the href or in both, with or without the three fields.
+  const old = `data_1300_${fixture.footerDoc.firmware.boot_id}_2881-2970-0`;
+  const forms = { id: [old, './data_1300.parquet'], href: [item.id, `./${old}.parquet`], 'id and href': [old, `./${old}.parquet`],
+    'dated id': [`2026-10-24_${old}`, './data_1300.parquet'] };
+  for (const [what, [id, href]] of Object.entries(forms)) {
+    const doc = structuredClone(item);
+    doc.id = id;
+    doc.assets.data.href = href;
+    mustFail(file, `an Item with a boot id in its ${what}, by profile.json`, schemaErrors(profile, doc));
+    for (const key of slotFields) delete doc.properties[key];
+    mustFail(file, `an Item with a boot id in its ${what} and no slot fields, by profile.json`, schemaErrors(profile, doc));
+  }
   // Names in byte order are in time order, the plain name of a window before its further files.
   const names = ['data_1245_99', 'data_1300', 'data_1300_02', 'data_1300_10', 'data_1315'].map((n) => `${n}.parquet`);
-  if (JSON.stringify([...names].reverse().sort()) !== JSON.stringify(names)) report(file, ['slot names do not sort by time']);
+  if (JSON.stringify([...names].reverse().sort()) !== JSON.stringify(names)) report(file, ['file names do not sort by time']);
 }
 
 // The Collection takes its footer from the latest window start, then the latest end_datetime, then the greater name.
@@ -748,8 +748,11 @@ const brokenFooters = {
   'a template.sha256 of no template': (doc) => {
     doc.template.sha256 = '0'.repeat(64);
   },
-  'a rotation of 1000 s': (doc) => {
-    doc.file.rotation_interval_s = 1000;
+  'a rotation of 1800 s': (doc) => {
+    doc.file.rotation_interval_s = 1800;
+  },
+  'no file.counter': (doc) => {
+    delete doc.file.counter;
   },
   'version 0.2.0': (doc) => {
     doc.version = '0.2.0';
@@ -1601,30 +1604,15 @@ for (const [file, collection] of collections.values()) {
 // Broken File Items, Catalogs and Markdown files.
 {
   const [file, item, fixture] = itemOf('fixed');
-  // The earlier form, parent the Collection and no data title or description, stays valid in a store laid out
-  // for the current form, and rebuilds from the same rows.
-  const earlier = shared.earlierItemOf(item);
-  if (shared.itemFormOf(item) !== 'current' || shared.itemFormOf(earlier) !== 'earlier') {
-    report(file, ['itemFormOf does not tell the two Item forms apart']);
-  }
-  report(file, [...checkItem(file, earlier, collectionOf(file, item), fixture.footerDoc), ...rebuildItem(file, earlier, fixture)]
-    .map((e) => `the earlier form Item fails, ${e}`));
-  // A mixed Item is refused by the checks and by profile.json alone, for each of the two data asset texts.
-  for (const key of ['title', 'description']) {
-    const mixed = structuredClone(earlier);
-    mixed.assets.data[key] = item.assets.data[key];
-    mustFail(file, `an earlier form Item with a data asset ${key}`, shared.itemLinkErrors(mixed), 'earlier form Item');
-    mustFail(file, `an earlier form Item with a data asset ${key}, by profile.json`, schemaErrors(profile, mixed));
-  }
-  const rebuilt = structuredClone(earlier);
-  rebuilt.assets.data['file:size'] += 1;
-  mustFail(file, 'an earlier form Item that is not buildItem made earlier', rebuildItem(file, rebuilt, fixture), 'canonical Item');
+  // The month Catalog is the one parent. profile.json refuses the Collection as the parent, alone or beside it.
   const parent = structuredClone(item);
-  parent.links.find((l) => l.rel === 'parent').href = '../../collection.json';
-  mustFail(file, 'an Item whose parent is neither form', shared.itemErrors(file, parent), 'parent link');
+  parent.links.find((l) => l.rel === 'parent').href = '../../../collection.json';
   const twice = structuredClone(item);
-  twice.links.push({ rel: 'parent', href: shared.ITEM_PARENTS.earlier, type: 'application/json' });
-  mustFail(file, 'an Item with a parent link of each form', shared.itemLinkErrors(twice), 'parent link');
+  twice.links.push({ rel: 'parent', href: '../../../collection.json', type: 'application/json' });
+  for (const [what, doc] of [['the Collection as its parent', parent], ['a second parent', twice]]) {
+    mustFail(file, `an Item with ${what}`, shared.itemLinkErrors(doc), 'parent link');
+    mustFail(file, `an Item with ${what}, by profile.json`, schemaErrors(profile, doc));
+  }
   const untitled = structuredClone(item);
   delete untitled.assets.data.title;
   mustFail(file, 'an Item whose data asset has no title', shared.itemErrors(file, untitled));

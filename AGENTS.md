@@ -86,20 +86,18 @@ See [PROFILE.md](PROFILE.md#writers).
   The mobile app uses `com.uber:h3` 4.5.1 (h3-java) on the JVM and Android, and a vendored H3 C 4.5.0 on iOS.
 - Canonical geometry, `bbox` and Collection `extent.spatial` compare within 1e-9 degrees (`TOLERANCE` in `canonical.mjs`).
   Change the builder and the PROFILE Canonical form table together.
-- The window of a slot name is always 15 minutes. The window start is floor(earliest row seconds / 900) × 900, from the smallest
-  `event_time_utc_us`. A boot name uses the footer `rotation_interval_s` instead, 600, 900, 1800 or 3600.
+- The file window is always 15 minutes. The window start is floor(earliest row seconds / 900) × 900, from the smallest
+  `event_time_utc_us`.
 - Readers drop repeats by Thing, boot id and `sequence`, never by time.
   File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300`.
-- The Item `id` of a slot name is `YYYY-MM-DD_data_HHMM`, unique in the Collection. A boot name is its own `id`. `itemIdOf` and
+- The Item `id` is `YYYY-MM-DD_data_HHMM`, unique in the Collection. `itemIdOf` and
   `fileNameOf` in `canonical.mjs` convert.
-- A further file of a window is `data_1300_02` and up. Older files keep the boot name `data_HHMM_<boot>_<first>-<last>-<attempt>`.
-  `SLOT_NAME` and `BOOT_NAME` in `canonical.mjs` are the only copies of the two patterns in the scripts (OD-2026-12-22-1).
-  `json-schema/profile.json` holds them again, so change both together.
-  The `year=/month=/day=` partition is the window's UTC date. The window is 15 minutes. Older files with a boot name can
-  have 600, 900, 1800 or 3600 s.
+- A further file of a window is `data_1300_02` and up to `_99`. This is the only name form. A file with another name is ignored
+  and never renamed or deleted. `FILE_NAME` in `canonical.mjs` is the only copy of the pattern in the scripts (OD-2026-12-22-1).
+  `json-schema/profile.json` holds it again for the `id` and the data `href`, so change them together.
+  The `year=/month=/day=` partition is the window's UTC date.
 - The File Item data `href` is relative, `./<file>.parquet`. Item links are relative too and `datetime` is `null`.
-- A v0.1.0 File Item has two forms, told apart by its `parent` href. New Items use `../catalog.json` with a data `title`
-  and `description`. Earlier Items keep `../../../collection.json` and neither, and the checks accept both (OD-2026-12-17-2).
+- A File Item has one form. Its `parent` is `../catalog.json` and its data asset has a `title` and a `description`.
 - A fixed Item lists Grid and sets `grid:code`. A moving Item leaves Grid out and its geometry is the union of its cells.
 - Template bytes are minified with no final newline and are never reformatted, so their SHA-256 stays stable.
   `npm run format-examples` touches only STAC documents, never `templates/`.
