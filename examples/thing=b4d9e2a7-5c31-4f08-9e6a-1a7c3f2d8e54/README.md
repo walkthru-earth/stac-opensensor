@@ -82,9 +82,9 @@ Credit Ridge air sensor owner when you use the data.
 
 - Producer Ridge air sensor owner. Host Ridge Valley Air Network, <data@ridge-air.example.org>.
 - Measured by the board the
-  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/f64f5ed2e98470433ddf74bc982e276018c5f581/docs/shared/templates/elecrow-crowpanel-epaper-42/e7279c4edbe87071e4a51889124a43d7ffcd1977c79c8575887ae35bdee10903.json)
+  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/9f6c16ed7f11bd8dd5f4c52bf229dacfa18f17f8/docs/shared/templates/elecrow-crowpanel-epaper-42/c0d0e077186369e6bb68ec598748a538f3d781012cb101ff1d73423ebdd19243.json)
   describes.
 - Columns from the
-  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/9b1baebb62509349596f3d02f4cbd864133310d8/firmware/esp-idf-crowpanel-epaper/logger/telemetry_fields.inc).
+  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b2a0f91d110de89c232c42f19e19905762a74b07/firmware/esp-idf-crowpanel-epaper/logger/telemetry_fields.inc).
 - The board wrote this README, the [Collection](./collection.json) and every File Item.
 - Locations are H3 resolution 8 cells, never the device position.

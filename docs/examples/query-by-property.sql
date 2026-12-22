@@ -39,6 +39,7 @@ mapped AS (
     col->'$."opensensor:valid_when"' AS gate
   FROM files
   -- A file whose template is not in the folder, or has no such column, stays in the result with no column_name.
+  -- Keep the brackets around ->> in this join. DuckDB before 2.0 fails without them.
   LEFT JOIN template_columns ON template = (footer->>'$.template.sha256')
     AND (col->>'$."opensensor:property"') = getvariable('property')
 ),

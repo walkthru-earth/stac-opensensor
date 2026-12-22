@@ -124,9 +124,9 @@ Credit Osu air sensor owner when you use the data.
 
 - Producer Osu air sensor owner. Host Walkthru.Earth, <https://walkthru.earth>.
 - Measured by the board the
-  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/f64f5ed2e98470433ddf74bc982e276018c5f581/docs/shared/templates/m5stack-cores3/f4f81218dc80d1a8e6db043197a2f7180c4f075f9e8348df30eaceef44d68370.json)
+  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/9f6c16ed7f11bd8dd5f4c52bf229dacfa18f17f8/docs/shared/templates/m5stack-cores3/336d7e6c887e32ec5f6c8daf707883a3da584868dae01a9ce310f8745fe50309.json)
   describes.
 - Columns from the
-  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/73a7147ea4ee10ba4678b7f45fbd2bbcec2ade00/firmware/esp-idf-cores3/bringup/telemetry_fields.inc).
+  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b2a0f91d110de89c232c42f19e19905762a74b07/firmware/esp-idf-cores3/bringup/telemetry_fields.inc).
 - The board wrote this README, the [Collection](./collection.json) and every File Item.
 - Locations are H3 resolution 8 cells, never the device position.
