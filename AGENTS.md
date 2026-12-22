@@ -15,7 +15,7 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [PROFILE.md](PROFILE.md) | The Thing profile, layout, Writers, Canonical form, footer and board template |
 | [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog, with an `Unreleased` section on top |
 | [json-schema/](json-schema) | `schema.json`, `profile.json`, `template.json`, `footer.json` and `registry.json`, published to Pages on release |
-| [registry/](registry) | Property registry keyed by `opensensor:property`, shared scales and the board slug registry, published beside the schemas under `registry/` |
+| [registry/](registry) | Property registry keyed by `opensensor:property`, shared scales, the board slug registry and the shared column list `columns.json`, published beside the schemas under `registry/` |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Step by step guide for adding a board or a sensor |
 | [examples/](examples) | What a board and a catalog host write to a store. Root Catalog, two fixed and one moving Thing Collection, one File Item each, README.md and AGENTS.md beside every Catalog and Collection, year and month Catalogs and thumbnails |
 | [templates/](templates) | Example copies of the four real board templates, `templates/<board>/<firmware.dict>.json` |
@@ -88,7 +88,9 @@ See [PROFILE.md](PROFILE.md#writers).
   Change the builder and the PROFILE Canonical form table together.
 - The file window is always 15 minutes. The window start is floor(earliest row seconds / 900) × 900, from the smallest
   `event_time_utc_us`.
-- Readers drop repeats by Thing, boot id and `sequence`, never by time.
+- Readers drop repeats by Thing, `boot_id` and `sequence`, never by time.
+- A column name has one meaning, type, unit and `field_id` on every board, from [registry/columns.json](registry/columns.json).
+  Append only. Never change, remove or use again a name or an id. Templates with `boot_id_hi` are older and pass until refreshed.
   File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300`.
 - The Item `id` is `YYYY-MM-DD_data_HHMM`, unique in the Collection. `itemIdOf` and
   `fileNameOf` in `canonical.mjs` convert.

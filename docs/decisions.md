@@ -6,7 +6,7 @@ New decisions go at the top of the first table.
 
 These sources feed it.
 
-- The owner decision of 2026-12-22, id `OD-2026-12-22-1`.
+- The owner decisions of 2026-12-22, ids `OD-2026-12-22-1` and `OD-2026-12-22-2`.
 - The owner decisions of 2026-12-17, ids `OD-2026-12-17-1` and `OD-2026-12-17-2`.
 - The owner decisions of 2026-11-17, id `OD-2026-11-17-1`.
 - The owner decisions of 2026-11-04, ids `OD-2026-11-04-A` to `D`.
@@ -27,10 +27,11 @@ Status words mean the following.
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
 
-## Owner decision of 2026-12-22
+## Owner decisions of 2026-12-22
 
 | Id | Decision | Status |
 | --- | --- | --- |
+| OD-2026-12-22-2 | Store only what is necessary. The owner asked for it on 2026-12-22, with no backward compatibility, and the lead chose the lists after an independent review. A CoreS3 row goes from 81 to 38 columns, an e-paper row from 39 to 16 and a Waveshare V2 row from 88 to 50. A file gets about 40 percent smaller. A row keeps the time, the place, what the sensors measured and why a value is missing. The clock anchor, the sensor models and the board counters go once in the footer. One name has one meaning, type, unit and `field_id` on every board, in [registry/columns.json](../registry/columns.json), so PM2.5 is `pm25_ug_m3` everywhere and all boards fit one Iceberg table. The row key is Thing, `boot_id` and `sequence`. The ids start again, so older files do not go in the same Iceberg table. A sensor serial is published only when the owner entered it. The version stays v0.1.0 per OD-2026-12-17-2. Firmware decision record 0008 has the board side, not built yet. See [Shared columns](../PROFILE.md#shared-columns). | decided, firmware not built |
 | OD-2026-12-22-1 | File names are simple and predictable, and there is one name form. A file is `data_HHMM`, its UTC window start. The boot id, the row range and the counter are in the footer and the File Item. The owner fixed the window at 15 minutes on every board, with no setting for it, so the Item and the Collection do not repeat it. `_02` to `_99` name a further file of one window, because a Thing that restarts in a window has rows in two files, and a second file under the same name would be refused by a create only store and would overwrite the first in any other. A board that cannot prove which numbers are used takes a random one from 10 to 89. The Item `id` puts the UTC date before the file name, because `data_1300` comes back every day and STAC asks for an `id` that is unique in the Collection. Boards do not write a day index `_items.json`. The owner added on 2026-12-22 that nothing needs backward compatibility or a fallback, so names with a boot id, other window lengths and the Item form with the Collection as its `parent` are not valid. No code deletes or renames such files. The version stays v0.1.0 per OD-2026-12-17-2 until the next release. Firmware decision record 0007 has the board side, not built yet. See [File names](../PROFILE.md#file-names). | decided, firmware not built |
 
 ## Owner decisions of 2026-12-17
@@ -51,7 +52,7 @@ Status words mean the following.
 | Id | Decision | Status |
 | --- | --- | --- |
 | OD-2026-11-04-A | Version. The v0.1.0 release is cut again on 2026-11-04 and every `$id` stays `/v0.1.0/`. The Station pre-release tag of 2026-10-25 was replaced before any outside use. The extension, profile, template and footer share one version. While the version is 0.x a minor bump is breaking, and readers compare major and minor. Schema files of a published version are never edited in place. | decided |
-| OD-2026-11-04-B | H3 resolution. Every published Thing uses resolution 8. A publisher never coarsens. `h3_resolution` is the resolution of the cell and is 8 in published data. | decided |
+| OD-2026-11-04-B | H3 resolution. Every published Thing uses resolution 8. A publisher never coarsens. `h3_resolution` is the resolution of the cell and is 8 in published data. | decided, the column `h3_resolution` ended by OD-2026-12-22-2 |
 | OD-2026-11-04-C | Templates. `template.href` is any immutable URL, commit pinned or content addressed, whose bytes hash to `sha256`. The canonical publisher is the firmware repo at a full commit, `docs/shared/templates/<board>/<dict>.json`. A catalog MAY mirror templates at `templates/<board>/<template sha256>.json`. Readers MUST check the digest. The `templates/` folder in this repo holds example copies only. | decided |
 | OD-2026-11-04-D | Writers. The board writes the File Item as a sidecar at file close, and the Thing Collection from its upload ledger and owner config. The catalog host writes the root Catalog and the optional `items.parquet`. The phone and an indexer transport and validate. They MAY rebuild, and the result MUST equal what the board wrote under the canonical form. The phone writes an Item only when it is the Thing. Firmware DR 0001 in opensensor-space-firmware pull request 137 records the same split. See [Writers](../PROFILE.md#writers). | decided |
 
@@ -96,7 +97,7 @@ Numbers the bridge never used, or used only for notes, are left out.
 | D33 | One Item per uploaded file, beside the file | decided |
 | D34 | H3 resolution 8 for every Thing | decided, confirmed by OD-B |
 | D35 | Three repo alignment at spec commit 4408c4e. Templates at `templates/<board>/<dict>.json` | decided, path rule refined by OD-C |
-| D36 | Fresh field table baseline, no old support | decided |
+| D36 | Fresh field table baseline, no old support | decided, a second fresh baseline by OD-2026-12-22-2 |
 | Q37 | Seven spec gaps from the firmware audit, stac issue #1 | open. Parts 1 to 6 answered in PROFILE, part 7 app warning pending owner |
 | Q38 | Day compaction drops `geometry` and the `geo` key | open |
 | Q39 | Res 7 in mobile store text against res 8 in the spec | closed by OD-B. Res 8 |

@@ -36,6 +36,7 @@ export const loadRegistries = () => ({
   registry: readRepo('registry/properties.json'),
   scaleRegistry: readRepo('registry/scales.json'),
   boards: readRepo('registry/boards.json'),
+  columnRegistry: readRepo('registry/columns.json'),
 });
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -142,11 +143,70 @@ export const manifestErrors = (firmware) => {
   return errors;
 };
 
+// The columns of every board.
+export const COMMON_COLUMNS = ['event_time_utc_us', 'boot_id', 'sequence', 'time_source', 'h3_cell_id', 'location_source',
+  'geometry'];
+
+// The column registry. Ids run 1, 2, 3 in the order of the list, so a new name can only go at the end.
+export const columnRegistryErrors = (doc, registry) => {
+  const schema = schemaErrors(schemas.registry, doc);
+  if (schema.length > 0) return schema;
+  const errors = [];
+  Object.entries(doc.columns).forEach(([name, column], i) => {
+    if (column.field_id !== i + 1) errors.push(`column ${name} has field_id ${column.field_id}, its place in the list is ${i + 1}`);
+    if (!Object.hasOwn(registry.properties, column.property)) {
+      errors.push(`column ${name} property ${column.property} is not in registry/properties.json`);
+    } else if (registry.properties[column.property].unit !== column.unit) {
+      errors.push(`column ${name} unit ${column.unit} differs from its property`);
+    }
+  });
+  for (const [board, names] of Object.entries(doc.boards)) {
+    for (const name of names) {
+      if (!Object.hasOwn(doc.columns, name)) errors.push(`${board} lists ${name}, which is not in columns`);
+    }
+    for (const name of COMMON_COLUMNS) {
+      if (!names.includes(name)) errors.push(`${board} does not list ${name}, a column of every board`);
+    }
+  }
+  return errors;
+};
+
+// The columns of a template against the column registry. The templates of before OD-2026-12-22-2 have boot_id_hi and
+// their own ids. They pass until the firmware build replaces them, then this exception goes.
+export const templateColumnErrors = (doc, columnRegistry) => {
+  const columns = columnsOf(doc);
+  if (columns.some((c) => c.name === 'boot_id_hi')) return [];
+  const errors = [];
+  for (const column of columns) {
+    if (!Object.hasOwn(columnRegistry.columns, column.name)) {
+      errors.push(`column ${column.name} is not in registry/columns.json`);
+      continue;
+    }
+    const want = columnRegistry.columns[column.name];
+    const have = {
+      field_id: column['opensensor:field_id'], type: column.type, unit: column.unit, property: column['opensensor:property'],
+    };
+    for (const key of Object.keys(have)) {
+      if (have[key] !== want[key]) errors.push(`column ${column.name} ${key} ${have[key]} is not ${want[key]} of registry/columns.json`);
+    }
+  }
+  return errors;
+};
+
+// A footer on its own. A prefix points at the columns of one sensor, so no two sensors share it.
+export const footerErrors = (doc) => {
+  const schema = schemaErrors(schemas.footer, doc);
+  if (schema.length > 0) return schema;
+  const prefixes = doc.sensors.map((s) => s.prefix);
+  return new Set(prefixes).size === prefixes.length ? [] : ['two sensors have the same prefix'];
+};
+
 // A board template on its own. The dictionary link must carry the digest the firmware block names.
-export const checkTemplate = (doc, { registry, scaleRegistry }) => {
+export const checkTemplate = (doc, { registry, scaleRegistry, columnRegistry }) => {
   const schema = schemaErrors(schemas.template, doc);
   if (schema.length > 0) return schema;
-  const errors = [...hintErrors(doc, scaleRegistry), ...registryErrors(doc, registry), ...manifestErrors(doc.firmware)];
+  const errors = [...hintErrors(doc, scaleRegistry), ...registryErrors(doc, registry), ...manifestErrors(doc.firmware),
+    ...templateColumnErrors(doc, columnRegistry)];
   if (doc.links?.some((l) => l === null || typeof l !== 'object' || Array.isArray(l))) {
     errors.push('links holds an entry that is not a link object');
   }
@@ -464,6 +524,7 @@ export const kindOf = (doc) => {
   if (doc?.type === 'OpenSensorTemplate') return 'template';
   if (doc?.type === 'OpenSensorPropertyRegistry' || doc?.type === 'OpenSensorScaleRegistry') return 'registry';
   if (doc?.type === 'OpenSensorBoardRegistry') return 'board registry';
+  if (doc?.type === 'OpenSensorColumnRegistry') return 'column registry';
   if (doc?.type === 'Collection') return 'collection';
   if (doc?.type === 'Feature') return 'item';
   if (doc?.type === 'Catalog') return 'catalog';
@@ -542,11 +603,12 @@ export const validateDocument = (file, doc, regs) => {
     registry: () => afterSchema(schemaErrors(schemas.registry, doc), () => (doc.type === 'OpenSensorPropertyRegistry'
       ? checkRegistry(doc, regs.scaleRegistry) : [])),
     'board registry': () => schemaErrors(schemas.boardRegistry, doc),
+    'column registry': () => columnRegistryErrors(doc, regs.registry),
     collection: () => afterSchema([...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)], () => [...hintErrors(doc, regs.scaleRegistry),
       ...columnErrors(doc), ...registryErrors(doc, regs.registry), ...portolanErrors(doc)]),
     item: () => itemErrors(file, doc),
     catalog: () => catalogErrors(doc),
-    footer: () => schemaErrors(schemas.footer, doc),
+    footer: () => footerErrors(doc),
     'geo key': () => geoKeyErrors(doc),
     unknown: () => ['not a template, registry, Collection, Item, Catalog, footer or geo key'],
   }[kind]();
