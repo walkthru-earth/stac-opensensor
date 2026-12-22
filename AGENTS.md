@@ -34,6 +34,7 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [scripts/check-profile.mjs](scripts/check-profile.mjs) | Cross document checks and the broken cases that must fail |
 | [scripts/check-live-schemas.mjs](scripts/check-live-schemas.mjs) | Checks that each `$id` URL serves the bytes of its repo file |
 | [scripts/check-query.mjs](scripts/check-query.mjs) | Runs the query example on the golden files and compares it with their Items |
+| [scripts/check-columns.mjs](scripts/check-columns.mjs) | Compares `registry/columns.json` with the one on `main`, needs git history |
 | [scripts/check-remote.mjs](scripts/check-remote.mjs) | Networked check that each registered first template href serves its SHA-256 |
 | [scripts/validate.mjs](scripts/validate.mjs) | `npm run validate`, checks outside files one at a time with the shared checks |
 | [docs/](docs) | Decision register, the catalog host guide, the 2026-10-25 overlap review and [examples/](docs/examples), queries a reader can run |
@@ -171,6 +172,7 @@ Other scripts.
   and fails unless the answer is 200 with the repo file's bytes. `--root <dir>` checks another checkout, such as a tag.
   On `main` it fails once a schema changes under the released `$id`, which is expected until the next release.
   The publish workflow runs it after the deploy, and the `Check Published Schemas` workflow runs it daily for every tag.
+- `npm run check-columns` refuses a removed or renamed column, and a changed id, type or unit, against `main`. CI runs it.
 - `npm run check-remote` fetches every `first_template.href` in `registry/boards.json` and compares its SHA-256.
   It fetches from board hosts, so it runs apart from `npm test`. The test workflow runs it as its own step.
 - `npm run validate -- <file>...` checks templates, footers, geo keys, Collections, Items, Catalogs and registries.

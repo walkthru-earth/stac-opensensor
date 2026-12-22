@@ -352,7 +352,7 @@ const latestFooterOf = (thing) => {
   return mine.length > 0 ? latestOf(mine)[2].footer : undefined;
 };
 const checkFooter = (doc, latest = true) => {
-  const errors = shared.footerErrors(doc);
+  const errors = shared.footerErrors(doc, columnRegistry);
   const entry = templates.get(`1220${doc.template?.sha256}`);
   if (!entry) {
     errors.push('template.sha256 matches no template in templates/');
@@ -792,6 +792,9 @@ const brokenFooters = {
   'two sensors of one prefix': (doc) => {
     doc.sensors.push({ model: 'SPS30', prefix: doc.sensors[0].prefix });
   },
+  'a prefix of no column': (doc) => {
+    doc.sensors.push({ model: 'BME680', prefix: 'bme680_' });
+  },
   'the main sensor after a second one': (doc) => {
     doc.sensors.unshift({ model: 'SEN63C', prefix: 'sen6x_' });
   },
@@ -876,6 +879,23 @@ for (const name of footerFiles) {
     mutate(doc);
     mustFail(file, `a column registry with ${what}`, shared.columnRegistryErrors(doc, registry), expect);
   }
+  // The list against an older copy. scripts/check-columns.mjs runs the same rule against main.
+  const later = {
+    'a renamed column': [(c) => Object.fromEntries(Object.entries(c).map(([n, v]) => [n === 'co2_ppm' ? 'co2' : n, v])), 'co2_ppm was removed or renamed'],
+    'an id used again': [(c) => Object.fromEntries(Object.entries(c).map(([n, v]) => [n === 'co2_ppm' ? 'co2' : n, v])), 'is used again for co2'],
+    'another type': [(c) => ({ ...c, co2_ppm: { ...c.co2_ppm, type: 'float' } }), 'type changed from int32 to float'],
+    'another unit': [(c) => ({ ...c, co2_ppm: { ...c.co2_ppm, unit: '%' } }), 'unit changed'],
+    'another id': [(c) => ({ ...c, co2_ppm: { ...c.co2_ppm, field_id: 999 } }), 'field_id changed'],
+    'a removed last column': [(c) => Object.fromEntries(Object.entries(c).slice(0, -1)), 'was removed or renamed'],
+  };
+  for (const [what, [change, expect]] of Object.entries(later)) {
+    const doc = { ...columnRegistry, columns: change(columnRegistry.columns) };
+    mustFail(file, `a later column registry with ${what}`, shared.columnHistoryErrors(doc, columnRegistry), expect);
+  }
+  const longer = structuredClone(columnRegistry);
+  longer.columns.new_name = { ...longer.columns.sequence, field_id: Object.keys(longer.columns).length + 1 };
+  report(file, shared.columnHistoryErrors(longer, columnRegistry).map((e) => `a new name at the end fails, ${e}`));
+
   // The shared check, which npm run validate uses too, finds a missing common column on its own.
   mustFail(file, 'a template with no columns', shared.templateColumnErrors({}, columnRegistry), 'no column boot_id,');
   for (const [board, names] of Object.entries(columnRegistry.boards)) {

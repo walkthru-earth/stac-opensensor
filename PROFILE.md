@@ -230,14 +230,43 @@ GROUP BY ALL ORDER BY ALL;
   so name only the columns the files have.
 - Plantower and Sensirion values come from different instruments. The footer `sensors` names the model of each file.
   The main sensor is the entry with the empty prefix. With no such entry `main_sensor` is null.
+  A file with no `opensensor` footer, such as a merged one or one from a power cut, keeps all its rows and gives null too.
+  That needs the `LEFT JOIN`. A plain `JOIN` drops those rows with no message.
 
 ```sql
 SELECT * FROM read_parquet('**/*.parquet', union_by_name = true, filename = true)
-JOIN (SELECT file_name AS filename, (footer->>'$.sensors[*].model')[
+LEFT JOIN (SELECT file_name AS filename, (footer->>'$.sensors[*].model')[
         list_position(footer->>'$.sensors[*].prefix', '')] AS main_sensor
       FROM (SELECT file_name, decode(value)::JSON AS footer
             FROM parquet_kv_metadata('**/*.parquet') WHERE decode(key) = 'opensensor')) USING (filename);
 ```
+
+**Settled rows.** Status 4 means the warm up is over and the value is valid. It does not mean the value is settled.
+A Plantower has status 1 for 30 seconds, and its columns have `opensensor:settle_s` 180. A row is settled when its status
+is 4 and its time since boot, from the footer [`clock`](#parquet-footer), is at least `opensensor:settle_s` of the column.
+
+```sql
+WITH footers AS (
+  SELECT file_name AS filename, decode(value)::JSON AS footer
+  FROM parquet_kv_metadata('**/*.parquet') WHERE decode(key) = 'opensensor'),
+timed AS (
+  SELECT * EXCLUDE (footer), (epoch_us(event_time_utc_us) - (footer->>'$.clock.anchor_utc_us')::BIGINT
+    + (footer->>'$.clock.anchor_mono_us')::BIGINT) / 1e6 AS since_boot_s
+  FROM read_parquet('**/*.parquet', union_by_name = true, filename = true, hive_partitioning = true)
+  LEFT JOIN footers USING (filename)),
+samples AS (
+  SELECT DISTINCT ON (thing, boot_id, sequence) * FROM timed
+  ORDER BY thing, boot_id, sequence, since_boot_s NULLS LAST)
+SELECT *, sensor_status = 4 AND since_boot_s >= 180 AS settled FROM samples;
+```
+
+- 180 is the largest `opensensor:settle_s` of all four boards, so it is safe for every sensor. The template of a file has the
+  exact value of each column, such as 30 for the PM of a SEN63C.
+- `settled` is null for a row with status 4 in a file with no footer, because its time since boot is not known.
+  `WHERE settled` drops such rows, so count them first.
+- For a second sensor use its own status, such as `sen6x_status`.
+- A sensor that lost power while the board ran on has status 1 again. The time since boot does not show that, so there
+  count `opensensor:settle_s` from the first of those rows.
 
 A tool that must also know units, gates and columns of other boards maps them by `opensensor:property`,
 as [query-by-property.sql](docs/examples/query-by-property.sql) does.
@@ -557,7 +586,7 @@ and the columns of each board. This list is the contract, and a board template f
 | --- | --- |
 | A row holds the time, the place, what the sensors measured and why a value is missing. Facts of the file, the boot or the board go in the footer | MUST |
 | A column name has the same meaning, type, unit and `field_id` on every board | MUST |
-| New names go at the end of the list. A name or an id is never changed or used again, also when no board writes it any more | MUST |
+| New names go at the end of the list. A name or an id is never changed or used again, also when no board writes it any more. `npm run check-columns` compares the list with the one on `main` | MUST |
 | Ids from 1000 up are for tools, such as the `thing_id` of a merged file | MUST |
 | The main sensor has the plain names. A second sensor has a prefix, `sen6x_` or `sps30_` | MUST |
 | A PM, count or CO2 value is null unless its sensor status is 4 | MUST |
@@ -580,8 +609,8 @@ which all four boards of today have.
 
 Notes on the others.
 
-- Temperature and humidity of a SEN63C are stored as measured, also while the sensor warms up. Filter on its status for
-  settled values. Those of a PMS5003T, the plain names on a Waveshare V2, are null unless the status is 4.
+- Temperature and humidity of a SEN63C are stored as measured, also while the sensor warms up. Filter on its status to
+  leave out the warm up. Those of a PMS5003T, the plain names on a Waveshare V2, are null unless the status is 4.
 - `co2_ppm` has no prefix, since no board has two CO2 sensors. On a Waveshare V2 its gate is `sen6x_status`.
 - `sensor_flags`, `sen6x_flags` and `sps30_flags` are the 32 bit status register of the sensor. The highest documented bit is 21.
 - `battery_percent` stops at 100 on a CoreS3. On a Waveshare V2 it is the value of the fuel gauge, up to about 120.
@@ -858,12 +887,12 @@ Three version strings sit in a footer and each means something different.
 | `dictionary.version` | The dictionary text changes. Only a label, the digest `dictionary.sha256` identifies it |
 
 `clock` holds one moment in two clocks, UTC and microseconds since boot. The time since boot of any row is
-`event_time_utc_us - anchor_utc_us + anchor_mono_us`. Use it for the settling time of a sensor, `opensensor:settle_s`.
+`event_time_utc_us - anchor_utc_us + anchor_mono_us`. Compare it with `opensensor:settle_s`, see [Reading](#reading).
 When a clock was wrong, the anchor of a later good file of the same boot gives the true time of the earlier rows.
 The result is exact for the rows after the last clock correction in the file. For an earlier row it is off by the sum of the
 corrections that came after it. A correction above 2 seconds starts a new file, so each of them is small, but there is no fixed
 limit for the sum. In 2,470 files the largest error was 1.08 seconds, small next to a settling time of minutes.
-To know if a row is settled, use the sensor status, which the board sets from its own clock.
+The sensor status covers only the warm up, 30 seconds for a Plantower, and not the 180 seconds it needs to settle.
 
 `sensors` tells which columns a model wrote. `prefix` is the start of their names and empty for the main sensor.
 A Waveshare V2 with only a SEN63C has one entry, with the prefix `sen6x_`, and no main sensor.

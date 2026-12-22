@@ -171,6 +171,25 @@ export const columnRegistryErrors = (doc, registry) => {
   return errors;
 };
 
+// The column registry against an older copy of it. Files with the older ids exist, so a name keeps its id, type and unit for
+// ever, and an id keeps its name. The property may change, since it is a link to the meaning and is not in the data.
+export const columnHistoryErrors = (doc, before) => {
+  const errors = [];
+  const nameOf = new Map(Object.entries(doc.columns).map(([name, column]) => [column.field_id, name]));
+  for (const [name, old] of Object.entries(before.columns)) {
+    const holder = nameOf.get(old.field_id);
+    if (holder !== undefined && holder !== name) errors.push(`id ${old.field_id} belongs to ${name} and is used again for ${holder}`);
+    if (!Object.hasOwn(doc.columns, name)) {
+      errors.push(`column ${name} was removed or renamed`);
+      continue;
+    }
+    for (const key of ['field_id', 'type', 'unit']) {
+      if (doc.columns[name][key] !== old[key]) errors.push(`column ${name} ${key} changed from ${old[key]} to ${doc.columns[name][key]}`);
+    }
+  }
+  return errors;
+};
+
 // The four templates of before OD-2026-12-22-2, by firmware.dict. They have boot_id_hi and their own ids. They pass until
 // the firmware build replaces them, then this list goes. Never add a digest.
 const OLD_TEMPLATES = new Set([
@@ -205,11 +224,16 @@ export const templateColumnErrors = (doc, columnRegistry) => {
 
 // A footer on its own. A prefix points at the columns of one sensor, so no two sensors share it. The main sensor has the
 // empty one and goes first. A board where only a second sensor answered has no main sensor.
-export const footerErrors = (doc) => {
+export const footerErrors = (doc, columnRegistry) => {
   const schema = schemaErrors(schemas.footer, doc);
   if (schema.length > 0) return schema;
   const prefixes = doc.sensors.map((s) => s.prefix);
   const errors = new Set(prefixes).size === prefixes.length ? [] : ['two sensors have the same prefix'];
+  for (const prefix of prefixes) {
+    if (!Object.keys(columnRegistry.columns).some((name) => name.startsWith(prefix))) {
+      errors.push(`prefix ${prefix} starts no column of registry/columns.json`);
+    }
+  }
   if (prefixes.indexOf('') > 0) errors.push('the main sensor, with the empty prefix, is not first');
   return errors;
 };
@@ -621,7 +645,7 @@ export const validateDocument = (file, doc, regs) => {
       ...columnErrors(doc), ...registryErrors(doc, regs.registry), ...portolanErrors(doc)]),
     item: () => itemErrors(file, doc),
     catalog: () => catalogErrors(doc),
-    footer: () => footerErrors(doc),
+    footer: () => footerErrors(doc, regs.columnRegistry),
     'geo key': () => geoKeyErrors(doc),
     unknown: () => ['not a template, registry, Collection, Item, Catalog, footer or geo key'],
   }[kind]();

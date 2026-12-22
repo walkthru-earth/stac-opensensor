@@ -15,7 +15,8 @@ The next minor version ships together with regenerated firmware templates.
 - One shared column list for every board, `registry/columns.json`, OD-2026-12-22-2. It gives each column name its one type,
   unit, property and Parquet `field_id`, and lists the columns of each board, 38 on CoreS3, 16 on the two e-paper boards and
   50 on the Waveshare V2. `check-profile` and `npm run validate` hold every new template to it. The bundled templates,
-  fixtures and examples keep the old columns until the firmware build generates the new ones
+  fixtures and examples keep the old columns until the firmware build generates the new ones.
+  `npm run check-columns` compares the list with the one on `main` and refuses a changed name, id, type or unit
 - Footer `clock`, `sensors` and `health`, required. The clock anchor, the sensor models with their column prefix, and the board
   counters at file close. They replace columns that had one value for a whole file. A sensor `serial` is only one the owner entered
 - Property `urn:walkthru-earth:property:boot_identifier` for the new row column `boot_id`, the first 64 bits of the boot id
