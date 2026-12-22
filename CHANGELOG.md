@@ -89,7 +89,7 @@ The next minor version ships together with regenerated firmware templates.
   path below the root, and still refuses a malformed `thing=` link
 - Property registry entries for the SEN63C and SPS30 on the Waveshare board, firmware PR #308. They are the PM0.5, PM1, PM2.5, PM4
   and PM10 number concentrations in `{particles}/cm3`, `typical_particle_size` in `um` and `particle_sensor_device_status_flags`.
-  Their Arabic is machine made, as each `note` says, and waits for the native review of issue #28
+  Their labels are English only until a speaker has checked the Arabic, issue #28
 
 ### Changed
 
