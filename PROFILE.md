@@ -553,7 +553,7 @@ and the columns of each board. This list is the contract, and a board template f
 | New names go at the end of the list. A name or an id is never changed or used again, also when no board writes it any more | MUST |
 | Ids from 1000 up are for tools, such as the `thing_id` of a merged file | MUST |
 | The main sensor has the plain names. A second sensor has a prefix, `sen6x_` or `sps30_` | MUST |
-| A particle, count or CO2 value is null unless its sensor status is 4 | MUST |
+| A PM, count or CO2 value is null unless its sensor status is 4 | MUST |
 
 The order of the columns in a file carries no meaning, and a board leaves out the ids of columns it does not have.
 Iceberg finds a column by its `field_id`, so files of every board fit one table.
@@ -573,8 +573,8 @@ which all four boards of today have.
 
 Notes on the others.
 
-- `ambient_temperature_c`, `relative_humidity_percent` and the two `sen6x_` ones are stored as measured, also while the
-  sensor warms up. Filter on the status beside them for settled values.
+- Temperature and humidity of a SEN63C are stored as measured, also while the sensor warms up. Filter on its status for
+  settled values. Those of a PMS5003T, the plain names on a Waveshare V2, are null unless the status is 4.
 - `co2_ppm` has no prefix, since no board has two CO2 sensors. On a Waveshare V2 its gate is `sen6x_status`.
 - `sensor_flags`, `sen6x_flags` and `sps30_flags` are the 32 bit status register of the sensor. The highest documented bit is 21.
 - `battery_percent` stops at 100 on a CoreS3. On a Waveshare V2 it is the value of the fuel gauge, up to about 120.
