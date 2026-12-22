@@ -15,7 +15,7 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [PROFILE.md](PROFILE.md) | The Thing profile, layout, Writers, Canonical form, footer and board template |
 | [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog, with an `Unreleased` section on top |
 | [json-schema/](json-schema) | `schema.json`, `profile.json`, `template.json`, `footer.json` and `registry.json`, published to Pages on release |
-| [registry/](registry) | Property registry keyed by `opensensor:property`, shared scales and the board slug registry, published beside the schemas under `registry/` |
+| [registry/](registry) | Property registry keyed by `opensensor:property`, shared scales, the board slug registry and the shared column list `columns.json`, published beside the schemas under `registry/` |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Step by step guide for adding a board or a sensor |
 | [examples/](examples) | What a board and a catalog host write to a store. Root Catalog, two fixed and one moving Thing Collection, one File Item each, README.md and AGENTS.md beside every Catalog and Collection, year and month Catalogs and thumbnails |
 | [templates/](templates) | Example copies of the four real board templates, `templates/<board>/<firmware.dict>.json` |
@@ -34,6 +34,7 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [scripts/check-profile.mjs](scripts/check-profile.mjs) | Cross document checks and the broken cases that must fail |
 | [scripts/check-live-schemas.mjs](scripts/check-live-schemas.mjs) | Checks that each `$id` URL serves the bytes of its repo file |
 | [scripts/check-query.mjs](scripts/check-query.mjs) | Runs the query example on the golden files and compares it with their Items |
+| [scripts/check-columns.mjs](scripts/check-columns.mjs) | Compares `registry/columns.json` with the one on `main`, needs git history |
 | [scripts/check-remote.mjs](scripts/check-remote.mjs) | Networked check that each registered first template href serves its SHA-256 |
 | [scripts/validate.mjs](scripts/validate.mjs) | `npm run validate`, checks outside files one at a time with the shared checks |
 | [docs/](docs) | Decision register, the catalog host guide, the 2026-10-25 overlap review and [examples/](docs/examples), queries a reader can run |
@@ -88,7 +89,9 @@ See [PROFILE.md](PROFILE.md#writers).
   Change the builder and the PROFILE Canonical form table together.
 - The file window is always 15 minutes. The window start is floor(earliest row seconds / 900) × 900, from the smallest
   `event_time_utc_us`.
-- Readers drop repeats by Thing, boot id and `sequence`, never by time.
+- Readers drop repeats by Thing, `boot_id` and `sequence`, never by time.
+- A column name has one meaning, type, unit and `field_id` on every board, from [registry/columns.json](registry/columns.json).
+  Append only. Never change, remove or use again a name or an id. The four older templates pass by digest until refreshed.
   File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300`.
 - The Item `id` is `YYYY-MM-DD_data_HHMM`, unique in the Collection. `itemIdOf` and
   `fileNameOf` in `canonical.mjs` convert.
@@ -169,6 +172,7 @@ Other scripts.
   and fails unless the answer is 200 with the repo file's bytes. `--root <dir>` checks another checkout, such as a tag.
   On `main` it fails once a schema changes under the released `$id`, which is expected until the next release.
   The publish workflow runs it after the deploy, and the `Check Published Schemas` workflow runs it daily for every tag.
+- `npm run check-columns` refuses a removed or renamed column, and a changed id, type or unit, against `main`. CI runs it.
 - `npm run check-remote` fetches every `first_template.href` in `registry/boards.json` and compares its SHA-256.
   It fetches from board hosts, so it runs apart from `npm test`. The test workflow runs it as its own step.
 - `npm run validate -- <file>...` checks templates, footers, geo keys, Collections, Items, Catalogs and registries.

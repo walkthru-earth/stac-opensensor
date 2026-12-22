@@ -11,6 +11,7 @@ This guide walks through adding a board. Adding a sensor to a board you already 
 | --- | --- | --- |
 | Board slug | [registry/boards.json](registry/boards.json) | Names your board in paths and Parquet footers |
 | Board template | Your firmware repo at a pinned commit, copied to `templates/<slug>/` here | Columns, LIVE keys, setup wizard and settings |
+| Column entries | [registry/columns.json](registry/columns.json) | Name, type, unit and Parquet `field_id` of each column, shared by all boards |
 | Property entries | [registry/properties.json](registry/properties.json) | Label, unit, rounding and group of each quantity |
 | Scale | [registry/scales.json](registry/scales.json) | Optional health or comfort bands with a cited source |
 
@@ -58,18 +59,19 @@ The schema is [json-schema/template.json](json-schema/template.json). The three 
 - `links` holds a `describedby` link to the dictionary with its `file:checksum`.
 - `item_assets.data` holds `table:columns`, one object per Parquet column.
 
-Each column carries these fields. The example is the CrowPanel PM2.5 column.
+Each column carries these fields. The example is the PM2.5 column of a board with a SEN63C.
+The copies in [templates/](templates) still have the older names until the firmware build replaces them.
 
 ```json
 {
-  "name": "pm25_mass_ug_m3",
+  "name": "pm25_ug_m3",
   "type": "float",
   "unit": "ug/m3",
   "roles": ["physicalMeasurement"],
   "opensensor:property": "http://vocab.nerc.ac.uk/collection/P07/current/YUDG9DXK/",
   "opensensor:procedure": "sen63c",
-  "opensensor:field_id": 14,
-  "opensensor:valid_when": {"column": "sen6x_status", "equals": 4},
+  "opensensor:field_id": 10,
+  "opensensor:valid_when": {"column": "sensor_status", "equals": 4},
   "opensensor:settle_s": 30,
   "opensensor:aggregate": "mean",
   "opensensor:plausible_range": [0, 1000]
@@ -78,7 +80,11 @@ Each column carries these fields. The example is the CrowPanel PM2.5 column.
 
 - `unit` is a UCUM code. Keep the firmware label in `firmware.unit_labels` when it differs.
 - `opensensor:property` says what is measured, never which board or sensor measured it. That goes in `opensensor:procedure`.
-- `opensensor:field_id` counts from 1 in dictionary order. New columns go at the end and an id is never reused.
+- `name`, `type`, `unit`, `opensensor:property` and `opensensor:field_id` come from [registry/columns.json](registry/columns.json),
+  one list for every board. Reuse a name that means the same thing. A new name goes at the end of the list with the next id,
+  in the same pull request, and a name or an id is never used again.
+- List the columns of your board under `boards` in that file. The first seven names are in every board,
+  see [Shared columns](PROFILE.md#shared-columns).
 - A status code column lists its codes in `classification:classes`. A bit mask column lists its bits in `classification:bitfields`.
 - Display hints are optional. The column hints `title`, `opensensor:title_i18n`, `opensensor:decimals` and `opensensor:group`
   change how a value is shown, never what it means. A column without them falls back to the property registry.
@@ -166,7 +172,8 @@ Run `npm run format-examples` if you changed a STAC example. It never touches `t
 
 ## 6. Open the pull request
 
-One pull request per board. It holds the `registry/boards.json` row, the template copy and any new property or scale entries.
+One pull request per board. It holds the `registry/boards.json` row, the `registry/columns.json` entries,
+the template copy and any new property or scale entries.
 Add a line under `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 Say in the description where the template is published and which commit pins it.
 

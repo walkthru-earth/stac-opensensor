@@ -39,6 +39,7 @@ It only defines what STAC core and existing extensions do not already cover, see
 - [JSON Schema](json-schema/schema.json), plus the [profile](json-schema/profile.json), [template](json-schema/template.json),
   [footer](json-schema/footer.json) and [registry](json-schema/registry.json) schemas
 - [Property registry](registry/properties.json) and [scale registry](registry/scales.json), see [Property registry](#property-registry)
+- [Column registry](registry/columns.json) gives every column name its type, unit and Parquet `field_id`, the same on every board
 - [Board registry](registry/boards.json) lists every board slug, see [CONTRIBUTING.md](CONTRIBUTING.md)
 - [Query by property](docs/examples/query-by-property.sql) is a DuckDB example that reads one quantity across boards
   whose column names differ

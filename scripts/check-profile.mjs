@@ -1,8 +1,9 @@
 // Checks the Thing profile, the board templates and the footers beyond what stac-node-validator does.
 // JSON Schema holds the structural rules. This script holds the rules that need more than one document.
-// 0. The property and scale registries in registry/ validate and agree with each other.
+// 0. The property, scale and column registries in registry/ validate and agree with each other.
 // 1. Board templates in templates/ validate, sit at templates/<board>/<firmware.dict>.json, name their dictionary,
 //    use only properties of the registry, with its units and its scales, and declare every setup key they show.
+//    Their columns are those of registry/columns.json, with its ids and types.
 // 2. The root Catalog links every Thing Collection by a relative href.
 // 3. Every Collection validates, matches its template, and equals the canonical Collection that
 //    scripts/canonical.mjs rebuilds from the template, the footer, the owner config and the ledger.
@@ -54,20 +55,30 @@ const warn = (file, message) => console.warn(`warning ${file}: ${message}`);
 const registry = read('registry/properties.json');
 const scaleRegistry = read('registry/scales.json');
 report('registry/', checkRegistry(registry, scaleRegistry));
+const columnRegistry = read('registry/columns.json');
+report('registry/columns.json', shared.columnRegistryErrors(columnRegistry, registry));
 
 // The single document checks live in checks.mjs, shared with scripts/validate.mjs.
 const hintErrors = (doc) => shared.hintErrors(doc, scaleRegistry);
 const registryErrors = (doc) => shared.registryErrors(doc, registry);
 
 // 1. Templates
-const checkTemplate = (doc) => shared.checkTemplate(doc, { registry, scaleRegistry });
+const checkTemplate = (doc) => shared.checkTemplate(doc, { registry, scaleRegistry, columnRegistry });
+// A template has exactly the columns of its board, except the old ones checks.mjs lists.
+const boardColumnErrors = (doc, board) => {
+  if (shared.isOldTemplate(doc)) return [];
+  const names = columnsOf(doc).map((c) => c.name);
+  const want = columnRegistry.boards[board] ?? [];
+  return [...want.filter((n) => !names.includes(n)).map((n) => `${board} has no column ${n}`),
+    ...names.filter((n) => !want.includes(n)).map((n) => `${board} does not list column ${n} in registry/columns.json`)];
+};
 const templates = new Map();
 // Every template file with its folder, kept apart from the digest-keyed map, so identical copies all count.
 const templateFolders = [];
 for (const name of readdirSync('templates', { recursive: true }).filter((n) => n.endsWith('.json'))) {
   const file = `templates/${name}`;
   const doc = read(file);
-  const errors = checkTemplate(doc);
+  const errors = [...checkTemplate(doc), ...boardColumnErrors(doc, name.split('/')[0])];
   if (!/^[a-z0-9-]+\/[0-9a-f]{64}\.json$/.test(name) || !name.endsWith(`/${doc.firmware?.dict}.json`)) {
     errors.push('path is not templates/<board>/<firmware.dict>.json');
   }
@@ -233,16 +244,22 @@ const rebuildItem = (file, doc, fixture) => {
   return errors;
 };
 
-// Location columns of the rows. A row with no location has null in all four, and a located row is resolution 8.
+// Location columns of the rows. A row with no location has null in all of them, and a located row is resolution 8.
+// Rows of a template before OD-2026-12-22-2 also have h3_resolution, which then agrees with the cell.
+// A row column boot_id is the first 64 bits of the footer firmware.boot_id.
 const checkRows = (fixture) => {
   const errors = [];
   const { rows } = fixture;
+  const bootHex = fixture.footerDoc.firmware.boot_id.slice(0, 16);
   rows.event_time_utc_us.forEach((_, i) => {
+    if (rows.boot_id && BigInt.asUintN(64, BigInt(rows.boot_id[i])).toString(16).padStart(16, '0') !== bootHex) {
+      errors.push(`row ${i} boot_id is not the first 64 bits of firmware.boot_id`);
+    }
     const cell = rows.h3_cell_id?.[i] ?? null;
-    const set = [cell, rows.h3_resolution?.[i] ?? null, rows.location_source?.[i] ?? null];
+    const set = [cell, rows.location_source?.[i] ?? null, ...(rows.h3_resolution ? [rows.h3_resolution[i] ?? null] : [])];
     if (set.every((v) => v === null)) return;
     if (set.some((v) => v === null)) errors.push(`row ${i} has a partial location`);
-    else if (!isValidCell(cell) || getResolution(cell) !== rows.h3_resolution[i] || rows.h3_resolution[i] !== RESOLUTION) {
+    else if (!isValidCell(cell) || getResolution(cell) !== RESOLUTION || (rows.h3_resolution && rows.h3_resolution[i] !== RESOLUTION)) {
       errors.push(`row ${i} cell is not resolution ${RESOLUTION} or does not match h3_resolution`);
     } else if (![1, 2, 3].includes(rows.location_source[i])) {
       errors.push(`row ${i} location_source ${rows.location_source[i]} is not 1, 2 or 3`);
@@ -335,7 +352,7 @@ const latestFooterOf = (thing) => {
   return mine.length > 0 ? latestOf(mine)[2].footer : undefined;
 };
 const checkFooter = (doc, latest = true) => {
-  const errors = schemaErrors(footerSchema, doc);
+  const errors = shared.footerErrors(doc, columnRegistry);
   const entry = templates.get(`1220${doc.template?.sha256}`);
   if (!entry) {
     errors.push('template.sha256 matches no template in templates/');
@@ -437,7 +454,7 @@ const slugErrors = (registryDoc, uses) => {
 report('registry/boards.json', slugErrors(boards, slugUses));
 
 // 7. The validator for outside files passes every document here.
-const regs = { registry, scaleRegistry, boards };
+const regs = { registry, scaleRegistry, boards, columnRegistry };
 const allDocuments = ['templates', 'footers', 'examples', 'registry']
   .flatMap((dir) => readdirSync(dir, { recursive: true }).filter((n) => n.endsWith('.json')).map((n) => `${dir}/${n}`));
 for (const file of allDocuments) {
@@ -757,6 +774,36 @@ const brokenFooters = {
   'version 0.2.0': (doc) => {
     doc.version = '0.2.0';
   },
+  'no clock': (doc) => {
+    delete doc.clock;
+  },
+  'a clock with no anchor_mono_us': (doc) => {
+    delete doc.clock.anchor_mono_us;
+  },
+  'no sensors': (doc) => {
+    delete doc.sensors;
+  },
+  'a sensor with no model': (doc) => {
+    delete doc.sensors[0].model;
+  },
+  'a prefix with no underscore': (doc) => {
+    doc.sensors[0].prefix = 'sen6x';
+  },
+  'two sensors of one prefix': (doc) => {
+    doc.sensors.push({ model: 'SPS30', prefix: doc.sensors[0].prefix });
+  },
+  'a prefix of no column': (doc) => {
+    doc.sensors.push({ model: 'BME680', prefix: 'bme680_' });
+  },
+  'the main sensor after a second one': (doc) => {
+    doc.sensors.unshift({ model: 'SEN63C', prefix: 'sen6x_' });
+  },
+  'no health': (doc) => {
+    delete doc.health;
+  },
+  'a negative counter in health': (doc) => {
+    doc.health.rows_dropped = -1;
+  },
 };
 for (const name of footerFiles) {
   const file = `footers/${name}`;
@@ -795,6 +842,88 @@ for (const name of footerFiles) {
   const partial = structuredClone(fixture);
   partial.rows.location_source[0] = 2;
   mustFail(fixture.path, 'a row with a partial location', checkRows(partial));
+
+  // Rows of the new columns, with one boot_id and no h3_resolution.
+  const lean = structuredClone(fixture);
+  lean.rows.boot_id ??= lean.rows.boot_id_hi;
+  for (const name of ['boot_id_hi', 'boot_id_lo', 'h3_resolution']) delete lean.rows[name];
+  report(fixture.path, checkRows(lean).map((e) => `rows of the new columns fail, ${e}`));
+  const otherBoot = structuredClone(lean);
+  otherBoot.rows.boot_id[0] = '5';
+  mustFail(fixture.path, 'a row boot_id of another boot', checkRows(otherBoot), 'first 64 bits');
+  const coarse = structuredClone(lean);
+  const located = coarse.rows.h3_cell_id.findIndex(isLocated);
+  coarse.rows.h3_cell_id[located] = cellToParent(coarse.rows.h3_cell_id[located], 7);
+  mustFail(fixture.path, 'a resolution 7 row with no h3_resolution', checkRows(coarse), `not resolution ${RESOLUTION}`);
+}
+
+// The column registry, and a template of the new columns built from it.
+{
+  const file = 'registry/columns.json';
+  const brokenColumns = {
+    'an id used twice': [(doc) => { doc.columns.boot_id.field_id = 1; }, 'its place in the list'],
+    'a name put in the middle': [(doc) => {
+      const names = Object.entries(doc.columns);
+      names.splice(3, 0, ['new_name', { ...doc.columns.sequence, field_id: names.length + 1 }]);
+      doc.columns = Object.fromEntries(names);
+    }, 'its place in the list'],
+    'a property of no registry entry': [(doc) => { doc.columns.boot_id.property = 'urn:x:none'; }, 'is not in registry/properties.json'],
+    'a unit that differs from its property': [(doc) => { doc.columns.co2_ppm.unit = '%'; }, 'differs from its property'],
+    'a board column of no entry': [(doc) => { doc.boards['m5stack-cores3'].push('pms_status'); }, 'is not in columns'],
+    'a board with no boot_id': [(doc) => {
+      doc.boards['m5stack-cores3'] = doc.boards['m5stack-cores3'].filter((n) => n !== 'boot_id');
+    }, 'a column of every board'],
+  };
+  for (const [what, [mutate, expect]] of Object.entries(brokenColumns)) {
+    const doc = read(file);
+    mutate(doc);
+    mustFail(file, `a column registry with ${what}`, shared.columnRegistryErrors(doc, registry), expect);
+  }
+  // The list against an older copy. scripts/check-columns.mjs runs the same rule against main.
+  const later = {
+    'a renamed column': [(c) => Object.fromEntries(Object.entries(c).map(([n, v]) => [n === 'co2_ppm' ? 'co2' : n, v])), 'co2_ppm was removed or renamed'],
+    'an id used again': [(c) => Object.fromEntries(Object.entries(c).map(([n, v]) => [n === 'co2_ppm' ? 'co2' : n, v])), 'is used again for co2'],
+    'another type': [(c) => ({ ...c, co2_ppm: { ...c.co2_ppm, type: 'float' } }), 'type changed from int32 to float'],
+    'another unit': [(c) => ({ ...c, co2_ppm: { ...c.co2_ppm, unit: '%' } }), 'unit changed'],
+    'another id': [(c) => ({ ...c, co2_ppm: { ...c.co2_ppm, field_id: 999 } }), 'field_id changed'],
+    'a removed last column': [(c) => Object.fromEntries(Object.entries(c).slice(0, -1)), 'was removed or renamed'],
+  };
+  for (const [what, [change, expect]] of Object.entries(later)) {
+    const doc = { ...columnRegistry, columns: change(columnRegistry.columns) };
+    mustFail(file, `a later column registry with ${what}`, shared.columnHistoryErrors(doc, columnRegistry), expect);
+  }
+  const longer = structuredClone(columnRegistry);
+  longer.columns.new_name = { ...longer.columns.sequence, field_id: Object.keys(longer.columns).length + 1 };
+  report(file, shared.columnHistoryErrors(longer, columnRegistry).map((e) => `a new name at the end fails, ${e}`));
+
+  // The shared check, which npm run validate uses too, finds a missing common column on its own.
+  mustFail(file, 'a template with no columns', shared.templateColumnErrors({}, columnRegistry), 'no column boot_id,');
+  for (const [board, names] of Object.entries(columnRegistry.boards)) {
+    const template = () => ({
+      item_assets: {
+        data: {
+          'table:columns': names.map((name) => {
+            const { field_id: id, property, ...rest } = columnRegistry.columns[name];
+            return { name, ...rest, 'opensensor:field_id': id, 'opensensor:property': property };
+          }),
+        },
+      },
+    });
+    const errorsOf = (doc) => [...shared.templateColumnErrors(doc, columnRegistry), ...boardColumnErrors(doc, board)];
+    report(file, errorsOf(template()).map((e) => `a template of the new columns fails, ${e}`));
+    const brokenTemplates = {
+      'an id by position': [(c) => { c.at(-1)['opensensor:field_id'] = 999; }, 'field_id 999 is not'],
+      'an int64 sequence': [(c) => { c[2].type = 'int64'; }, 'type int64 is not int32'],
+      'an old column name': [(c) => { c[7].name = 'pms_status'; }, 'pms_status is not in registry/columns.json'],
+      'a missing column': [(c) => { c.pop(); }, 'has no column'],
+      'boot_id_hi in place of boot_id': [(c) => { c[1].name = 'boot_id_hi'; }, 'boot_id_hi is not in registry/columns.json'],
+    };
+    for (const [what, [mutate, expect]] of Object.entries(brokenTemplates)) {
+      const doc = template();
+      mutate(doc.item_assets.data['table:columns']);
+      mustFail(file, `a ${board} template with ${what}`, errorsOf(doc), expect);
+    }
+  }
 }
 
 // Display hints and the registry. A template may carry every hint, and a wrong hint must fail.
