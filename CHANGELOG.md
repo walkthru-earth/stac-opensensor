@@ -93,7 +93,7 @@ The next minor version ships together with regenerated firmware templates.
 - The Waveshare SIM7670G golden file and its fixture hold all 88 columns of the board template, in the board's order.
   The values are synthetic. The other golden files keep the columns they had
 - `procedure` in the result of `docs/examples/query-by-property.sql`, so several sensors of one quantity on one board stay apart.
-  `npm run check-query` proves it with the three PM2.5 sensors of the Waveshare SIM7670G
+  `npm run check-query` proves it with the three PM2.5 sensors of the Waveshare SIM7670G. The query now runs on DuckDB 1.3.0 and newer
 
 ### Changed
 

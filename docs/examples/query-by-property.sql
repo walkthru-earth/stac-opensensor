@@ -1,11 +1,12 @@
 -- One quantity across every board, whatever each board calls its column.
 -- PM2.5 is pm25_atmospheric_ug_m3 from a Plantower sensor and pm25_mass_ug_m3 from a SEN63C. Both carry one opensensor:property.
 -- A board can measure one quantity with several sensors. The Waveshare SIM7670G has three for PM2.5. Each keeps its own
--- rows in the result, and procedure names the sensor. Never average them together, they read the same air differently.
+-- rows in the result, and procedure names the sensor. Never average them together.
+-- The golden files hold synthetic values, not measurements. Do not compare the sensors by the means they give here.
 -- 1. The opensensor footer of each file names its board template by SHA-256.
 -- 2. The template says which column has the property, and the opensensor:valid_when gate of that column.
 -- 3. Each row then gives the value of its own file's column, or null when the gate fails.
--- Run it with DuckDB from the root of this repository, duckdb -f docs/examples/query-by-property.sql
+-- Run it with DuckDB 1.3.0 or newer from the root of this repository, duckdb -f docs/examples/query-by-property.sql
 -- For a real store set data to 's3://<bucket>/<prefix>/thing=*/year=*/month=*/day=*/*.parquet', with the secret its
 -- AGENTS.md gives. A row with no column_name means its template is not in the folder, or has no such column.
 -- A board can run a newer or older template than this repository holds. Then set templates to the template.href of the
@@ -38,8 +39,8 @@ mapped AS (
     col->'$."opensensor:valid_when"' AS gate
   FROM files
   -- A file whose template is not in the folder, or has no such column, stays in the result with no column_name.
-  LEFT JOIN template_columns ON template = footer->>'$.template.sha256'
-    AND col->>'$."opensensor:property"' = getvariable('property')
+  LEFT JOIN template_columns ON template = (footer->>'$.template.sha256')
+    AND (col->>'$."opensensor:property"') = getvariable('property')
 ),
 rows AS (
   SELECT filename, event_time_utc_us, to_json(data) AS cells
@@ -53,7 +54,7 @@ samples AS (
   SELECT thing, board, name, procedure, unit, event_time_utc_us,
     -- A gate is an equal value or a finite one. A missing or null gate column fails it.
     CASE WHEN gate IS NULL
-        OR json_extract_string(cells, gate->>'$.column') = gate->>'$.equals'
+        OR json_extract_string(cells, gate->>'$.column') = (gate->>'$.equals')
         OR ((gate->>'$.finite')::BOOLEAN AND isfinite(TRY_CAST(json_extract_string(cells, gate->>'$.column') AS DOUBLE)))
       THEN TRY_CAST(json_extract_string(cells, name) AS DOUBLE) END AS sample
   FROM rows JOIN mapped USING (filename)
