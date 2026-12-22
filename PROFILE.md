@@ -90,7 +90,9 @@ and [CONTRIBUTING.md](CONTRIBUTING.md#1-claim-a-board-slug) says how a new board
 A template is keyed by `<dict>` because one schema can ship with several dictionaries.
 
 Only dated `data_HHMM` files are published. Any other name is not a data file of this profile.
-Readers, boards, apps and hosts ignore it, and never rename or delete it.
+Boards, apps and hosts ignore it, and never upload, rename or delete it.
+The glob reads every Parquet file of the day folders, so a store keeps no other Parquet file there.
+An owner who has some moves them out of `thing=<uuid>/` by hand.
 A board closes a file at the end of every rotation window and uploads a file only when its window is not the one in use.
 The window is 15 minutes on every board and cannot be set. It divides an hour, so a window never crosses an hour or a day,
 and the date of the window is the date of its earliest row.
@@ -120,6 +122,7 @@ A file name says when, and nothing else. A reader with a clock and the Thing UUI
 | A Thing never gives one path to two files with different bytes, also after a card swap, a clock change or a lost upload ledger | MUST |
 | The first file of a window has no suffix, and each further file takes the next number | SHOULD |
 | A board that cannot prove which numbers of a window are used takes a random free number from 10 to 89 | MUST |
+| A board uploads a data file create only, `If-None-Match: *`, when the store supports it. When the path holds other bytes, it keeps the file and reports an error | MUST |
 | A board that has no number left up to 99 keeps the file, reports an error and does not publish it | MUST |
 | A reader accepts a missing number, such as `data_1300_03` with no `data_1300_02`, or only `data_1300_47` | MUST |
 | A file keeps its name for ever. A board, an app and a host never rename one | MUST |
