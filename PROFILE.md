@@ -90,7 +90,7 @@ and [CONTRIBUTING.md](CONTRIBUTING.md#1-claim-a-board-slug) says how a new board
 A template is keyed by `<dict>` because one schema can ship with several dictionaries.
 
 Only dated `data_HHMM` files are published. Unsynced, benchmark and other board paths stay on the device.
-A board closes a file at the end of every rotation window and uploads the files of a window once it has ended.
+A board closes a file at the end of every rotation window and uploads a file only when its window is not the one in use.
 The window is 15 minutes on every board and cannot be set. It divides an hour, so a window never crosses an hour or a day,
 and the date of the window is the date of its earliest row.
 Older files with a [boot name](#file-names) can have a window of 600, 900, 1800 or 3600 s, which is
@@ -140,8 +140,8 @@ A slot name drops the boot id, the row range and the counter, so the footer and 
 A reader needs HTTP GET, the store address and the Thing UUID, and never a listing.
 
 1. Read `thing=<uuid>/collection.json`. `updated` is how far the uploads are.
-2. A window that starts after `updated` is normally not uploaded yet. Files without a location and files a phone uploaded
-   do not move `updated`, so they can be there before.
+2. A window that starts after `updated` is normally not uploaded yet. A file without a location does not move
+   `updated`, so it can be there before. Neither would a file that a phone uploads, which no app does today.
 3. For any other window GET `data_HHMM.parquet`, then `data_HHMM_02.parquet`, `data_HHMM_03.parquet` and so on,
    and stop after two in a row are missing.
 4. When the first two are missing, treat the window as empty for now and ask again later.
@@ -661,8 +661,12 @@ These three fields hold what the boot name used to say, so a reader of the JSON 
 | Field | From | Use |
 | --- | --- | --- |
 | `opensensor:boot_id` | Footer `firmware.boot_id` | Files with the same id come from one run of the board |
-| `opensensor:sequence_range` | Rows, column `sequence` | Within one boot, a next file that does not start one higher means missing rows |
-| `opensensor:file_counter` | Footer `file.counter` | Within one boot, a missing number is a file that was started and never finished |
+| `opensensor:sequence_range` | Rows, column `sequence` | Within one boot, a next file that does not start one higher means rows of another file or missing rows, see below |
+| `opensensor:file_counter` | Footer `file.counter` | Within one boot, a missing number is a file this reader has not seen, see below |
+
+A gap in the counter or in the row range is a reason to look further. The missing file can have a boot name, have no Item because
+it has no location, still be on its way, or never have been finished. A GET for the next name does not find the first,
+so look in a listing, or in the month Catalog for a file that has an Item. For a reader with only HTTP GET this gap is the only sign.
 
 The window length is not a field, since it is 15 minutes for every slot name.
 Each is one value and not a list, since each file has its own Item and holds rows of one boot.

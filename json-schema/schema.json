@@ -122,7 +122,7 @@
           }
         },
         "opensensor:file_counter": {
-          "description": "Number of the file within its boot, from 0. A gap is a file that was started and never finished.",
+          "description": "Number of the file within its boot, from 0. A gap is a file the reader has not seen, or one that was started and never finished.",
           "type": "integer",
           "minimum": 0
         }
