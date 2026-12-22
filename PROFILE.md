@@ -265,7 +265,8 @@ SELECT *, sensor_status = 4 AND since_boot_s >= 180 AS settled FROM samples;
 - `settled` is null for a row with status 4 in a file with no footer, because its time since boot is not known.
   `WHERE settled` drops such rows, so count them first.
 - Close to the limit a row can be judged wrong by the size of a clock correction later in its file, see
-  [Parquet footer](#parquet-footer). A reader who must not keep one unsettled row uses a higher limit, such as 190.
+  [Parquet footer](#parquet-footer). A higher limit, such as 190, makes that less likely. It is no
+  guarantee, since the sum of the corrections has no fixed limit.
 - For a second sensor use its own status, such as `sen6x_status`.
 - A sensor that lost power while the board ran on has status 1 again. The time since boot does not show that, so there
   count `opensensor:settle_s` from the first of those rows.
