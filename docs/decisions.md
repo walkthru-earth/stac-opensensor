@@ -1,11 +1,12 @@
 # Decisions
 
 This file is the decision register for the OpenSensor spec.
-It lists what was decided, what was replaced and what is still open, as of 2026-12-17.
+It lists what was decided, what was replaced and what is still open, as of 2026-12-22.
 New decisions go at the top of the first table.
 
-Three sources feed it.
+These sources feed it.
 
+- The owner decision of 2026-12-22, id `OD-2026-12-22-1`.
 - The owner decisions of 2026-12-17, ids `OD-2026-12-17-1` and `OD-2026-12-17-2`.
 - The owner decisions of 2026-11-17, id `OD-2026-11-17-1`.
 - The owner decisions of 2026-11-04, ids `OD-2026-11-04-A` to `D`.
@@ -25,6 +26,12 @@ Status words mean the following.
 | superseded | Replaced by the row named in the note. |
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
+
+## Owner decision of 2026-12-22
+
+| Id | Decision | Status |
+| --- | --- | --- |
+| OD-2026-12-22-1 | File names are simple and predictable. The random boot id, the row range and the counter leave the file name and go to the footer and the File Item. A file is `data_HHMM`, its UTC window start. The contract adds `_02` to `_99` for a further file of one window, because a Thing that restarts in a window has rows in two files, and a second file under the same name would be refused by a create only store and would overwrite the first in any other. Files with earlier names stay valid. Boards do not write a day index `_items.json`. The version stays v0.1.0 per OD-2026-12-17-2. Firmware decision record 0007 has the board side, not built yet. See [File names](../PROFILE.md#file-names). | decided, firmware not built |
 
 ## Owner decisions of 2026-12-17
 

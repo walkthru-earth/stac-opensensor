@@ -32,7 +32,7 @@ This folder is one OpenSensor Thing, `b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54`. Its
 - `opensensor:settle_s` is the warm-up after power on. It removes no row, so skip those seconds yourself when needed.
 - `opensensor:plausible_range` flags suspect values. It does not mark them missing.
 - `opensensor:aggregate` says how a column rolls up over time, such as mean or mode.
-- After a reboot one window can hold more than one file, each named with its own boot id. Read them all.
+- One window can hold more than one file, after a reboot for example. Read them all.
 
 ## Queries
 

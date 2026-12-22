@@ -68,6 +68,15 @@ export const partitionOf = (thing, window) => `thing=${thing}/year=${window.getU
   + `/month=${pad(window.getUTCMonth() + 1)}/day=${pad(window.getUTCDate())}`;
 export const hhmmOf = (window) => `${pad(window.getUTCHours())}${pad(window.getUTCMinutes())}`;
 
+// The two forms of a data file name, without its extension. PROFILE.md, File names, has the rules.
+// A slot name is the UTC window start, then _02 to _99 for a further file of the same window.
+// The boot name is what boards wrote before, with the boot id, the row range and the file counter in the name.
+const HOURS = '(?:[01][0-9]|2[0-3])';
+export const SLOT_NAME = `data_${HOURS}(?:00|10|15|20|30|40|45|50)(?:_(?:0[2-9]|[1-9][0-9]))?`;
+export const BOOT_NAME = `data_${HOURS}[0-5][0-9]_[0-9a-f]{32}_[0-9]+-[0-9]+-[0-9]+`;
+export const FILE_NAME = `(?:${SLOT_NAME}|${BOOT_NAME})`;
+export const isSlotName = (id) => new RegExp(`^${SLOT_NAME}$`).test(id);
+
 // The rotation windows the profile allows. Each divides 3600, so a window never crosses an hour or a day.
 export const ROTATIONS = [600, 900, 1800, 3600];
 
@@ -143,8 +152,8 @@ export const bboxOf = (geometry) => {
 // file is { name, size, sha256 }. rows maps a column name to its values, null for a null cell.
 // h3_cell_id values are 15 character hex strings, since an int64 cell does not fit a JSON number.
 export const buildItem = ({ file, rows, footer, template }) => {
-  const match = /^(data_[0-9]{4}_[0-9a-f]{32}_[0-9]+-[0-9]+-[0-9]+)\.parquet$/.exec(file.name);
-  if (!match) return { none: 'not a dated data_HHMM_ file' };
+  const match = new RegExp(`^(${FILE_NAME})\\.parquet$`).exec(file.name);
+  if (!match) return { none: 'not a dated data_HHMM file' };
   const id = match[1];
   const thing = footer?.thing?.id;
   const mobility = footer?.thing?.mobility;
@@ -164,10 +173,17 @@ export const buildItem = ({ file, rows, footer, template }) => {
 
   const start = Math.min(...times);
   const end = Math.max(...times);
-  // HHMM names the window that holds the earliest row, so data_1300_ may start at 13:07 but data_1315_ may not.
+  // HHMM names the window that holds the earliest row, so data_1300 may start at 13:07 but data_1315 may not.
   const window = windowOf(start, rotation);
   if (id.slice(5, 9) !== hhmmOf(window)) {
     return { none: `HHMM in the file name is not ${hhmmOf(window)}, the start of the window of its earliest row` };
+  }
+  // A slot name holds only the time, so its Item carries what the boot name used to hold.
+  const slot = isSlotName(id);
+  const sequence = rows.sequence ?? [];
+  if (slot && !Number.isInteger(footer.file.counter)) return { none: 'a slot name with no file.counter in the footer' };
+  if (slot && (sequence.length !== times.length || sequence.some((s) => s === null || s === undefined))) {
+    return { none: 'a slot name with a row that has no sequence' };
   }
   const geometry = geometryOf(cells);
   const properties = {
@@ -177,6 +193,12 @@ export const buildItem = ({ file, rows, footer, template }) => {
     'opensensor:mobility': mobility,
     'opensensor:sample_interval_s': footer.acquisition.sample_interval_ms / 1000,
   };
+  if (slot) {
+    properties['opensensor:rotation_interval_s'] = rotation;
+    properties['opensensor:boot_id'] = footer.firmware.boot_id;
+    properties['opensensor:sequence_range'] = [Math.min(...sequence), Math.max(...sequence)];
+    properties['opensensor:file_counter'] = footer.file.counter;
+  }
   if (mobility === 'fixed') properties['grid:code'] = `H3-${cells[0]}`;
   properties['anon:size'] = ANON_SIZE;
   properties['anon:warning'] = WARNING[mobility];
@@ -351,6 +373,8 @@ export const buildCollection = ({ template, footer, owner, ledger }) => {
     },
     'opensensor:sample_interval_s': template['opensensor:sample_interval_s'],
     'opensensor:mobility': footer.thing.mobility,
+    // Only firmware that writes slot names writes file.counter, so the field also says the names can be computed.
+    ...(footer.file.counter === undefined ? {} : { 'opensensor:rotation_interval_s': footer.file.rotation_interval_s }),
     ...(primary ? { 'opensensor:primary': primary } : {}),
     'partition:scheme': 'hive',
     'partition:strategy': 'temporal',

@@ -66,6 +66,7 @@
   },
   "opensensor:sample_interval_s": 10,
   "opensensor:mobility": "moving",
+  "opensensor:rotation_interval_s": 900,
   "opensensor:primary": "pm25_atmospheric_ug_m3",
   "partition:scheme": "hive",
   "partition:strategy": "temporal",

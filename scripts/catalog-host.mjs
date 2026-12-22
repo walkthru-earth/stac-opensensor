@@ -5,7 +5,7 @@
 //   npm run --silent catalog -- <folder or s3://bucket/prefix> [--host <host.json>] [--endpoint <url>] [--region <name>]
 //     [--anonymous] [--join] [--drop <uuid>] [--write]
 // Without --write it only prints the plan. It never deletes, and HOST_FILE is the only set of names it can write,
-// so a Parquet file, a File Item, a day index or a board's Collection, README.md or AGENTS.md is out of its reach.
+// so a Parquet file, a File Item or a board's Collection, README.md or AGENTS.md is out of its reach.
 // A root Catalog it did not create is left alone. --join lets it add the Thing links there and change nothing else.
 // S3 credentials come only from the standard AWS provider chain. --anonymous reads a public store with none.
 // A listing only ever adds links. A link a published Catalog already has stays when the listing misses its target.
@@ -16,7 +16,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
-import { microsOf } from './canonical.mjs';
+import { FILE_NAME, microsOf } from './canonical.mjs';
 import { before, catalogErrors, loadRegistries, validateDocument } from './checks.mjs';
 import {
   HOST_AGENTS_LINE, HOST_README_LINE, buildRootCatalog, buildThingCatalogs, renderCatalogAgents, renderCatalogReadme,
@@ -24,8 +24,8 @@ import {
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const THING_FOLDER = new RegExp(`^thing=(${UUID})$`);
-// A File Item under its Thing folder. Any other JSON of a day folder, such as the _items.json index, is not one.
-const ITEM_FILE = /^year=[0-9]{4}\/month=(0[1-9]|1[0-2])\/day=(0[1-9]|[12][0-9]|3[01])\/data_([01][0-9]|2[0-3])[0-5][0-9]_[0-9a-f]{32}_[0-9]+-[0-9]+-[0-9]+\.json$/;
+// A File Item under its Thing folder. Any other JSON of a day folder is not one.
+const ITEM_FILE = new RegExp(`^year=[0-9]{4}/month=(0[1-9]|1[0-2])/day=(0[1-9]|[12][0-9]|3[01])/${FILE_NAME}\\.json$`);
 const HOST_FILE = new RegExp(`^(thing=${UUID}/year=[0-9]{4}/(month=(0[1-9]|1[0-2])/)?)?(catalog\\.json|README\\.md|AGENTS\\.md)$`);
 
 const md5 = (bytes) => createHash('md5').update(bytes).digest('hex');

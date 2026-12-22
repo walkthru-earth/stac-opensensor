@@ -130,6 +130,11 @@
           "type": "integer",
           "enum": [600, 900, 1800, 3600]
         },
+        "counter": {
+          "description": "Number of the file within its boot, from 0. Firmware that names files by their window start writes it. Older files have it only in their name.",
+          "type": "integer",
+          "minimum": 0
+        },
         "row_groups": {
           "type": "integer",
           "minimum": 1
