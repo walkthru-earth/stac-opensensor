@@ -31,9 +31,10 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [scripts/checks.mjs](scripts/checks.mjs) | Single document checks, shared by the profile check and the validator |
 | [scripts/check-profile.mjs](scripts/check-profile.mjs) | Cross document checks and the broken cases that must fail |
 | [scripts/check-live-schemas.mjs](scripts/check-live-schemas.mjs) | Checks that each `$id` URL serves the bytes of its repo file |
+| [scripts/check-query.mjs](scripts/check-query.mjs) | Runs the query example on the golden files and compares it with their Items |
 | [scripts/check-remote.mjs](scripts/check-remote.mjs) | Networked check that each registered first template href serves its SHA-256 |
 | [scripts/validate.mjs](scripts/validate.mjs) | `npm run validate`, checks outside files one at a time with the shared checks |
-| [docs/](docs) | Decision register and the 2026-10-25 overlap review |
+| [docs/](docs) | Decision register, the 2026-10-25 overlap review and [examples/](docs/examples), queries a reader can run |
 | [.github/](.github) | `remark.yaml`, the test workflow on push and PR, the publish workflow on release, the daily live check |
 
 ## Frozen release
@@ -123,7 +124,7 @@ npm ci
 npm test
 ```
 
-`npm test` runs these four, each can run alone.
+`npm test` runs these five, each can run alone.
 
 - `npm run check-markdown` lints every Markdown file with [.github/remark.yaml](.github/remark.yaml),
   including links and a 150 character line limit.
@@ -134,6 +135,8 @@ npm test
   rebuilds every Portolan file of `examples/` byte for byte, and must end with `Profile OK` and the count of broken cases rejected.
 - `npm run check-golden` runs offline. It runs `npm run canonical -- item` on every file in `fixtures/golden/`,
   expects its `<file>.json` with no differences, and checks the exit codes 1 and 2.
+- `npm run check-query` runs offline. It runs [query-by-property.sql](docs/examples/query-by-property.sql) in DuckDB
+  for every measured property of the golden files and expects the mean and row counts of their Items.
 
 Other scripts.
 

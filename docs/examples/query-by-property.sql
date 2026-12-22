@@ -1,0 +1,64 @@
+-- One quantity across every board, whatever each board calls its column.
+-- PM2.5 is pm25_atmospheric_ug_m3 on two boards and pm25_mass_ug_m3 on two others. Both carry one opensensor:property.
+-- 1. The opensensor footer of each file names its board template by SHA-256.
+-- 2. The template says which column has the property, and the opensensor:valid_when gate of that column.
+-- 3. Each row then gives the value of its own file's column, or null when the gate fails.
+-- Run it with DuckDB from the root of this repository, duckdb -f docs/examples/query-by-property.sql
+-- For a real store set data to 's3://<bucket>/<prefix>/thing=*/year=*/month=*/day=*/*.parquet', with the secret its
+-- AGENTS.md gives. A row with no column_name means its template is not in the folder, or has no such column.
+-- A board can run a newer or older template than this repository holds. Then set templates to the template.href of the
+-- file's footer, or to a list, ['templates/*/*.json', 'https://...']. The digest check stays the same.
+-- A file with no opensensor footer is not an OpenSensor data file, so it is left out.
+SET TimeZone = 'UTC';
+SET VARIABLE data = 'fixtures/golden/*/*.parquet';
+SET VARIABLE templates = 'templates/*/*.json';
+SET VARIABLE property = 'http://vocab.nerc.ac.uk/collection/P07/current/YUDG9DXK/';
+
+WITH template_columns AS (
+  -- The digest is over the exact template bytes, so a template that was reformatted never matches.
+  SELECT sha256(content) AS template,
+    unnest(json_extract(content, '$.item_assets.data."table:columns"[*]')) AS col
+  -- The same template can sit in two places. It counts once.
+  FROM (SELECT DISTINCT content FROM read_text(getvariable('templates')))
+),
+files AS (
+  SELECT file_name AS filename, decode(value)::JSON AS footer
+  FROM parquet_kv_metadata(getvariable('data'))
+  WHERE decode(key) = 'opensensor'
+),
+mapped AS (
+  SELECT filename,
+    footer->>'$.thing.id' AS thing,
+    footer->>'$.thing.board' AS board,
+    col->>'$.name' AS name,
+    col->>'$.unit' AS unit,
+    col->'$."opensensor:valid_when"' AS gate
+  FROM files
+  -- A file whose template is not in the folder, or has no such column, stays in the result with no column_name.
+  LEFT JOIN template_columns ON template = footer->>'$.template.sha256'
+    AND col->>'$."opensensor:property"' = getvariable('property')
+),
+rows AS (
+  SELECT filename, event_time_utc_us, to_json(data) AS cells
+  FROM (SELECT COLUMNS(lambda c: c <> 'geometry') FROM read_parquet(getvariable('data'), union_by_name = true, filename = true)) AS data
+  JOIN files USING (filename)
+  -- A retried upload repeats rows in a second file. One row stays for each Thing and time, from the last file by name.
+  QUALIFY event_time_utc_us IS NULL
+    OR row_number() OVER (PARTITION BY footer->>'$.thing.id', event_time_utc_us ORDER BY filename DESC) = 1
+),
+samples AS (
+  SELECT thing, board, name, unit, event_time_utc_us,
+    -- A gate is an equal value or a finite one. A missing or null gate column fails it.
+    CASE WHEN gate IS NULL
+        OR json_extract_string(cells, gate->>'$.column') = gate->>'$.equals'
+        OR ((gate->>'$.finite')::BOOLEAN AND isfinite(TRY_CAST(json_extract_string(cells, gate->>'$.column') AS DOUBLE)))
+      THEN TRY_CAST(json_extract_string(cells, name) AS DOUBLE) END AS sample
+  FROM rows JOIN mapped USING (filename)
+)
+SELECT thing, board, name AS column_name, unit, date_trunc('hour', event_time_utc_us) AS hour,
+  count(*) AS row_count,
+  count(sample) FILTER (WHERE isfinite(sample)) AS valid_rows,
+  round(avg(sample) FILTER (WHERE isfinite(sample)), 2) AS mean
+FROM samples
+GROUP BY ALL
+ORDER BY thing, column_name, hour;
