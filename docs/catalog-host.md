@@ -54,6 +54,12 @@ Run it once an hour from one place, for example with cron, and also after an upl
 A board closes a file every 10 to 60 minutes, so an hourly run keeps the links at most about one hour behind the uploads.
 Each run lists every object of each Thing, and a run with nothing new writes nothing.
 
+Alert a person when the hourly run exits with 3 or 4, and with 1 as for any job. The job keeps a published link in both cases,
+so the root can link a Collection that is gone, is not JSON or has no `license`. pystac 1.16.1 stops with an error at such a link,
+and a reader then misses every Thing after it. The `warning` lines name the Thing.
+Fix its Collection from the board, or take the Thing out with `--drop <uuid>`.
+The code stays until one of them is done. Only a 3 from a listing that ended early goes away on the next full listing.
+
 The `Catalog Dry Run` workflow of this repository runs the job by hand on a public store. It has no secret and cannot write.
 
 ## What it writes and what it leaves alone

@@ -1,7 +1,7 @@
 // Runs the catalog host job on a local copy of examples/ and checks what it writes and what it leaves alone.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -235,6 +235,51 @@ test('an S3 page that says there is more and gives no token stops the run', asyn
   t.after(() => { server.closeAllConnections(); server.close(); });
   const store = await s3Store('s3://b', { endpoint: `http://127.0.0.1:${server.address().port}`, region: 'us-east-1', anonymous: true });
   await assert.rejects(store.top(), /cut a listing short/);
+});
+
+test('a store error never counts as a missing file, so --drop refuses on it', async (t) => {
+  const { dir, added } = published(t);
+  const drop = new Set([OSU.slice(6)]);
+  // An S3 server that answers each GET from the folder, but one path with an error.
+  let fail = {};
+  const server = createServer((request, response) => {
+    const path = decodeURIComponent(new URL(request.url, 'http://s3').pathname).slice('/b/'.length);
+    const [status, code] = path === fail.path ? fail.answer : existsSync(join(dir, path)) ? [200] : [404, 'NoSuchKey'];
+    response.writeHead(status);
+    response.end(code ? `<?xml version="1.0"?>\n<Error><Code>${code}</Code><Message>${code}</Message></Error>` : readFileSync(join(dir, path)));
+  });
+  await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const s3 = await s3Store('s3://b', { endpoint: `http://127.0.0.1:${server.address().port}`, region: 'us-east-1', anonymous: true });
+  const local = localStore(dir);
+  const store = { ...local, read: s3.read, filesOf: async (f) => new Map([...await local.filesOf(f)].filter(([p]) => p !== added[0])) };
+  // Once for the Thing itself, once for an Item the listing misses.
+  for (const path of [`${OSU}/collection.json`, added[0]]) {
+    for (const answer of [[403, 'AccessDenied'], [500, 'InternalError'], [404, 'NoSuchBucket']]) {
+      fail = { path, answer };
+      await assert.rejects(planOf(store, undefined, { drop }), { name: answer[1] }, `${path} ${answer}`);
+    }
+    // The control. A key that is really gone does drop the link.
+    fail = { path, answer: [404, 'NoSuchKey'] };
+    const { writes } = await planOf(store, undefined, { drop });
+    assert.ok(writes.some((w) => w.path.endsWith('catalog.json')), path);
+  }
+
+  // A local file that is there and cannot be read. Root reads any file, so the mode only counts for other users.
+  const target = join(dir, OSU, 'collection.json');
+  const before = readFileSync(join(dir, 'catalog.json'), 'utf8');
+  const refuses = (what) => {
+    assert.match(run(dir, '--write', '--drop', OSU.slice(6)).stderr, what);
+    assert.equal(run(dir, '--write', '--drop', OSU.slice(6)).status, 1);
+    assert.equal(readFileSync(join(dir, 'catalog.json'), 'utf8'), before);
+  };
+  if (process.getuid?.() !== 0) {
+    chmodSync(target, 0);
+    refuses(/EACCES/);
+  }
+  rmSync(target);
+  mkdirSync(target);
+  refuses(/EISDIR/);
 });
 
 test('only catalog host names are ever written, and a bad name stops the whole plan', async () => {
