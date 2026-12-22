@@ -20,13 +20,13 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [examples/](examples) | What a board and a catalog host write to a store. Root Catalog, two fixed and one moving Thing Collection, one File Item each, README.md and AGENTS.md beside every Catalog and Collection, year and month Catalogs and thumbnails |
 | [templates/](templates) | Example copies of the four real board templates, `templates/<board>/<firmware.dict>.json` |
 | [footers/](footers) | The `opensensor` Parquet footer and the GeoParquet `geo` key of each example file |
-| [fixtures/](fixtures) | Rows of each example file, each Thing's `owner.json` with its upload target and `host.json`, the input of the rebuild |
+| [fixtures/](fixtures) | Rows of each example file, each Thing's `owner.json` with its upload target and `host.json`, the input of the rebuild. The row values are synthetic, not measurements |
 | [scripts/canonical.mjs](scripts/canonical.mjs) | Reference builder for the canonical File Item and Thing Collection |
 | [scripts/portolan.mjs](scripts/portolan.mjs) | Reference README.md and AGENTS.md renderers, their section checks and the catalog host builders |
 | [scripts/catalog-host.mjs](scripts/catalog-host.mjs) | `npm run catalog`, the catalog host job for a folder or an S3 store, see [docs/catalog-host.md](docs/catalog-host.md) |
 | [scripts/check-catalog.mjs](scripts/check-catalog.mjs), [scripts/check-catalog-s3.mjs](scripts/check-catalog-s3.mjs) | Tests of that job, on a local folder and on a local S3 server |
 | [scripts/make-examples.mjs](scripts/make-examples.mjs) | Writes `examples/` from `fixtures/`. Run it after a change to the builders or the fixtures |
-| [fixtures/golden/](fixtures/golden) | One Parquet data file per board and its expected Item, loaded by firmware and mobile tests |
+| [fixtures/golden/](fixtures/golden) | One Parquet data file per board and its expected Item, loaded by firmware and mobile tests. The values are synthetic, not measurements |
 | [scripts/parquet.mjs](scripts/parquet.mjs) | Reads a data file into the rows, footer and file facts the builder takes |
 | [scripts/canonical-cli.mjs](scripts/canonical-cli.mjs) | `npm run canonical`, the builder as a command for other repos' CI |
 | [scripts/make-golden.mjs](scripts/make-golden.mjs) | Writes `fixtures/golden/` from `fixtures/`. Run it only to change the set |

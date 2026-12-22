@@ -35,11 +35,11 @@
     "waveshare-esp32-s3-sim7670g": {
       "vendor": "Waveshare",
       "model": "ESP32-S3-SIM7670G-4G V2.0",
-      "title": "Waveshare ESP32-S3-SIM7670G-4G V2.0 with Plantower PMS5003T and Analog Devices MAX17048",
+      "title": "Waveshare ESP32-S3-SIM7670G-4G V2.0 with Plantower PMS5003T, Sensirion SEN63C, Sensirion SPS30 and Analog Devices MAX17048",
       "home": "https://github.com/walkthru-earth/opensensor-space-firmware/tree/main/docs/shared/templates/waveshare-esp32-s3-sim7670g",
       "first_template": {
-        "sha256": "8a01863d48a935e15f3cff3623df00b6aea1ffbeded036a65de80b3affce6634",
-        "href": "https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/f64f5ed2e98470433ddf74bc982e276018c5f581/docs/shared/templates/waveshare-esp32-s3-sim7670g/a8605aafb6f76b794e9e7fb32927be6d203afeeb14527206c0e49c1eb0436809.json"
+        "sha256": "1e60a35ec77fd9e63cb5e14420ed4a51df71b099b39b6e898e95bdfd891f5028",
+        "href": "https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b50f93e510163cd7d151db253d67b0e0cde55852/docs/shared/templates/waveshare-esp32-s3-sim7670g/b872d333e2f680b18069dcb0c308d5595f62bf7146a4c7739317551f6ed0e5d8.json"
       }
     }
   }

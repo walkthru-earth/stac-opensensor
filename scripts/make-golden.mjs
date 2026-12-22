@@ -48,9 +48,11 @@ for (const dir of readdirSync('fixtures').filter((n) => n.startsWith('thing=')))
     const template = templates.get(footer.template.sha256);
     if (!template) throw new Error(`${name} names no template in templates/`);
     const types = new Map(template.item_assets.data['table:columns'].map((c) => [c.name, c.type]));
-    const names = Object.keys(fixture.rows);
+    const names = [...Object.keys(fixture.rows), 'geometry'];
+    // A fixture with every template column gives the board's own column order. A partial one ends with the geometry.
+    if (names.length === types.size) names.sort((a, b) => [...types.keys()].indexOf(a) - [...types.keys()].indexOf(b));
     const cells = fixture.rows.h3_cell_id;
-    const columns = [...names, 'geometry'].map((column) => {
+    const columns = names.map((column) => {
       const type = types.get(column);
       if (!type) throw new Error(`${name} column ${column} is not in the template`);
       const values = column === 'geometry'

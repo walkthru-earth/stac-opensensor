@@ -90,9 +90,16 @@ The next minor version ships together with regenerated firmware templates.
 - Property registry entries for the SEN63C and SPS30 on the Waveshare board, firmware PR #308. They are the PM0.5, PM1, PM2.5, PM4
   and PM10 number concentrations in `{particles}/cm3`, `typical_particle_size` in `um` and `particle_sensor_device_status_flags`.
   Their labels are English only until a speaker has checked the Arabic, issue #28
+- The Waveshare SIM7670G golden file and its fixture hold all 88 columns of the board template, in the board's order.
+  The values are synthetic. The other golden files keep the columns they had
+- `procedure` in the result of `docs/examples/query-by-property.sql`, so several sensors of one quantity on one board stay apart.
+  `npm run check-query` proves it with the three PM2.5 sensors of the Waveshare SIM7670G. The query now runs on DuckDB 1.3.0 and newer
 
 ### Changed
 
+- The Waveshare SIM7670G template copy moves to `waveshare-sim7670g-telemetry-v7`, dict `b872d333…`, with a SEN63C and an SPS30
+  beside the PMS5003T, firmware PR #308. Its first 62 columns are unchanged. Its footer, board registry entry, example Thing and
+  golden file follow
 - The CoreS3, Waveshare SIM7670G and CrowPanel template copies are refreshed byte for byte from firmware main
   (firmware issue #184). The CoreS3 copy moves to dict `f4f81218…`. The footers, the board registry first templates,
   `fixtures/golden/` and `examples/` are rebuilt to name them
