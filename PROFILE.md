@@ -135,10 +135,11 @@ A slot name drops the boot id, the row range and the counter, so the footer and 
 A reader needs HTTP GET, the store address and the Thing UUID, and never a listing.
 
 1. Read `thing=<uuid>/collection.json`. `opensensor:rotation_interval_s` is the window length and `updated` is how far the uploads are.
-2. A window that starts after `updated` is not uploaded yet. A file without a location is the exception, since it has no Item to move `updated`.
-3. Otherwise GET `data_HHMM.json`, then `data_HHMM_02.json`, `data_HHMM_03.json` and so on, and stop after two in a row are missing.
-4. When the first two are missing, the Thing published no Item for that window.
-   Ask for the `.parquet` names too when files without a location matter, since they get no Item.
+2. A window that starts after `updated` is normally not uploaded yet. Files without a location and files a phone uploaded
+   do not move `updated`, so they can be there before.
+3. For any other window GET `data_HHMM.parquet`, then `data_HHMM_02.parquet`, `data_HHMM_03.parquet` and so on,
+   and stop after two in a row are missing. The Item of each has the same name with `.json`.
+4. When the first two are missing, treat the window as empty.
 
 A missing file answers 404. Amazon S3 answers 403 instead to a reader that may not list the bucket.
 Files can arrive late, from internal flash or an older card, so a reader that wants every row asks again for recent days.
@@ -146,7 +147,7 @@ Files can arrive late, from internal flash or an older card, so a reader that wa
 00, 10, 15, 20, 30, 40, 45 and 50 of each hour. A Collection without the field comes from a board that writes boot names,
 and those are found only by a listing or by the month Catalog.
 `updated` follows the board clock, so after a clock error it can be ahead of the uploads.
-A listing, the glob or the month Catalog stays the complete answer for a whole archive.
+Only a listing or the glob is complete. It also finds boot names and a file behind two missing numbers.
 
 ## Partitions
 

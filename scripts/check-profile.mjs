@@ -591,6 +591,12 @@ const noItem = {
   'a slot name with no file.counter in the footer': (f) => {
     delete f.footerDoc.file.counter;
   },
+  'a slot name with a negative file.counter': (f) => {
+    f.footerDoc.file.counter = -1;
+  },
+  'a slot name with no boot id in the footer': (f) => {
+    delete f.footerDoc.firmware.boot_id;
+  },
   'a slot name with no sequence column': (f) => {
     delete f.rows.sequence;
   },
@@ -652,6 +658,10 @@ const noItem = {
   for (const [what, id] of [['no date in its id', 'data_1300'], ['the next date in its id', '2026-10-25_data_1300']]) {
     mustFail(file, `a slot name Item with ${what}`, shared.itemErrors(file, { ...item, id }));
   }
+  // profile.json alone refuses a bare slot name as the id, so it cannot pass as a boot name with no slot fields.
+  const bare = { ...item, id: 'data_1300', properties: { ...item.properties } };
+  for (const key of slotFields) delete bare.properties[key];
+  mustFail(file, 'a bare slot name id with no slot fields, by profile.json', schemaErrors(profile, bare));
   // Names in byte order are in time order, the plain name of a window before its further files.
   const names = ['data_1245_99', 'data_1300', 'data_1300_02', 'data_1300_10', 'data_1315'].map((n) => `${n}.parquet`);
   if (JSON.stringify([...names].reverse().sort()) !== JSON.stringify(names)) report(file, ['slot names do not sort by time']);

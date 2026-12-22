@@ -188,7 +188,10 @@ export const buildItem = ({ file, rows, footer, template }) => {
   const slot = isSlotName(name);
   const id = itemIdOf(name, window);
   const sequence = rows.sequence ?? [];
-  if (slot && !Number.isInteger(footer.file.counter)) return { none: 'a slot name with no file.counter in the footer' };
+  if (slot && !(Number.isInteger(footer.file.counter) && footer.file.counter >= 0)) {
+    return { none: 'a slot name with no file.counter of 0 or more in the footer' };
+  }
+  if (slot && !/^[0-9a-f]{32}$/.test(footer.firmware?.boot_id ?? '')) return { none: 'a slot name with no boot id in the footer' };
   if (slot && (sequence.length !== times.length || sequence.some((s) => s === null || s === undefined))) {
     return { none: 'a slot name with a row that has no sequence' };
   }
