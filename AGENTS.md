@@ -95,7 +95,8 @@ See [PROFILE.md](PROFILE.md#writers).
 - A further file of a window is `data_1300_02` and up. Older files keep the boot name `data_HHMM_<boot>_<first>-<last>-<attempt>`.
   `SLOT_NAME` and `BOOT_NAME` in `canonical.mjs` are the only copies of the two patterns in the scripts (OD-2026-12-22-1).
   `json-schema/profile.json` holds them again, so change both together.
-  The `year=/month=/day=` partition is the window's UTC date. The window is 600, 900, 1800 or 3600 s.
+  The `year=/month=/day=` partition is the window's UTC date. The window is 15 minutes. Older files with a boot name can
+  have 600, 900, 1800 or 3600 s.
 - The File Item data `href` is relative, `./<file>.parquet`. Item links are relative too and `datetime` is `null`.
 - A v0.1.0 File Item has two forms, told apart by its `parent` href. New Items use `../catalog.json` with a data `title`
   and `description`. Earlier Items keep `../../../collection.json` and neither, and the checks accept both (OD-2026-12-17-2).
