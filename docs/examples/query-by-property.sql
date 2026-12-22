@@ -47,9 +47,10 @@ rows AS (
   SELECT filename, event_time_utc_us, to_json(data) AS cells
   FROM (SELECT COLUMNS(lambda c: c <> 'geometry') FROM read_parquet(getvariable('data'), union_by_name = true, filename = true)) AS data
   JOIN files USING (filename)
-  -- A retried upload repeats rows in a second file. One row stays for each Thing and time, from the last file by name.
-  QUALIFY event_time_utc_us IS NULL
-    OR row_number() OVER (PARTITION BY footer->>'$.thing.id', event_time_utc_us ORDER BY filename DESC) = 1
+  -- A row can be in two files, such as a copy under another name. The Thing, the boot id and the sequence number
+  -- identify a row, so one stays. Never drop repeats by time, since a clock correction can give two rows the same time.
+  QUALIFY sequence IS NULL OR row_number() OVER (
+    PARTITION BY footer->>'$.thing.id', footer->>'$.firmware.boot_id', sequence ORDER BY filename DESC) = 1
 ),
 samples AS (
   SELECT thing, board, name, procedure, unit, event_time_utc_us,

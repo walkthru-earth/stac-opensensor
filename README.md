@@ -90,7 +90,6 @@ Used at the top of a Collection and in Item Properties.
 | opensensor:sample_interval_s | number                                      | Seconds between samples |
 | opensensor:mobility          | string                                      | `fixed` when the Thing stays in one place, `moving` when it changes place |
 | opensensor:primary           | string                                      | Name of the column a client shows first, Collection only |
-| opensensor:rotation_interval_s | integer                                   | Length of the time window of one data file in seconds. In a Collection, that of the latest file |
 | opensensor:boot_id           | string                                      | Random id of the boot that wrote the file, 32 lower case hex characters, Item only |
 | opensensor:sequence_range    | \[integer, integer]                         | Smallest and largest row sequence number of the file, counted within one boot, Item only |
 | opensensor:file_counter      | integer                                     | Number of the file within its boot, from 0, Item only |

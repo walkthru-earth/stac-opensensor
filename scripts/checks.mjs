@@ -7,7 +7,7 @@ import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { cellsToMultiPolygon, cellToBoundary, getResolution, gridDisk, isValidCell, latLngToCell } from 'h3-js';
 import {
-  FILE_NAME, RESOLUTION, TOLERANCE, bboxOf, differences, fileNameOf, isSlotName, itemIdOf, windowOf, hhmmOf,
+  FILE_NAME, RESOLUTION, TOLERANCE, bboxOf, differences, fileNameOf, isSlotName, itemIdOf, SLOT_S, windowOf, hhmmOf,
 } from './canonical.mjs';
 
 const repo = new URL('../', import.meta.url);
@@ -368,9 +368,9 @@ export const slotErrors = (doc) => {
   if (!isSlotName(name)) return [];
   const errors = [];
   const props = doc.properties;
-  const window = windowOf(Date.parse(props.start_datetime) * 1000, props['opensensor:rotation_interval_s']);
+  const window = windowOf(Date.parse(props.start_datetime) * 1000, SLOT_S);
   if (name.slice(5, 9) !== hhmmOf(window)) {
-    errors.push(`HHMM in the file name is not ${hhmmOf(window)}, the start of the rotation window of start_datetime`);
+    errors.push(`HHMM in the file name is not ${hhmmOf(window)}, the start of the 15 minute window of start_datetime`);
   } else if (doc.id !== itemIdOf(name, window)) {
     errors.push(`id ${doc.id} does not start with the UTC date of its rotation window`);
   }

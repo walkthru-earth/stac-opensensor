@@ -58,7 +58,6 @@
     "end_datetime": "2026-10-24T13:14:50.412328Z",
     "opensensor:mobility": "fixed",
     "opensensor:sample_interval_s": 10,
-    "opensensor:rotation_interval_s": 900,
     "opensensor:boot_id": "0f3a9c2e5b7d41e8a6c3f0b2d9e4a713",
     "opensensor:sequence_range": [
       2881,

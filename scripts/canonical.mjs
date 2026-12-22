@@ -69,10 +69,11 @@ export const partitionOf = (thing, window) => `thing=${thing}/year=${window.getU
 export const hhmmOf = (window) => `${pad(window.getUTCHours())}${pad(window.getUTCMinutes())}`;
 
 // The two forms of a data file name, without its extension. PROFILE.md, File names, has the rules.
-// A slot name is the UTC window start, then _02 to _99 for a further file of the same window.
+// A slot name is the UTC start of a 15 minute window, then _02 to _99 for a further file of the same window.
+export const SLOT_S = 900;
 // The boot name is what boards wrote before, with the boot id, the row range and the file counter in the name.
 const HOURS = '(?:[01][0-9]|2[0-3])';
-export const SLOT_NAME = `data_${HOURS}(?:00|10|15|20|30|40|45|50)(?:_(?:0[2-9]|[1-9][0-9]))?`;
+export const SLOT_NAME = `data_${HOURS}(?:00|15|30|45)(?:_(?:0[2-9]|[1-9][0-9]))?`;
 export const BOOT_NAME = `data_${HOURS}[0-5][0-9]_[0-9a-f]{32}_[0-9]+-[0-9]+-[0-9]+`;
 export const FILE_NAME = `(?:${SLOT_NAME}|${BOOT_NAME})`;
 export const isSlotName = (name) => new RegExp(`^${SLOT_NAME}$`).test(name);
@@ -83,7 +84,8 @@ export const itemIdOf = (name, window) => (isSlotName(name) ? `${window.toISOStr
 // The file name, without its extension, that an Item id stands for.
 export const fileNameOf = (id) => (new RegExp(`^${SLOT_ID}$`).test(id) ? id.slice(11) : id);
 
-// The rotation windows the profile allows. Each divides 3600, so a window never crosses an hour or a day.
+// The rotation windows of files with a boot name. A slot name always means SLOT_S.
+// Each divides 3600, so a window never crosses an hour or a day.
 export const ROTATIONS = [600, 900, 1800, 3600];
 
 // Orders two uploaded files for the Collection. Each is { name, window, end }, the file name without .parquet,
@@ -188,6 +190,7 @@ export const buildItem = ({ file, rows, footer, template }) => {
   const slot = isSlotName(name);
   const id = itemIdOf(name, window);
   const sequence = rows.sequence ?? [];
+  if (slot && rotation !== SLOT_S) return { none: `a slot name with a rotation interval that is not ${SLOT_S}` };
   if (slot && !(Number.isInteger(footer.file.counter) && footer.file.counter >= 0)) {
     return { none: 'a slot name with no file.counter of 0 or more in the footer' };
   }
@@ -204,7 +207,6 @@ export const buildItem = ({ file, rows, footer, template }) => {
     'opensensor:sample_interval_s': footer.acquisition.sample_interval_ms / 1000,
   };
   if (slot) {
-    properties['opensensor:rotation_interval_s'] = rotation;
     properties['opensensor:boot_id'] = footer.firmware.boot_id;
     properties['opensensor:sequence_range'] = [Math.min(...sequence), Math.max(...sequence)];
     properties['opensensor:file_counter'] = footer.file.counter;
@@ -383,8 +385,6 @@ export const buildCollection = ({ template, footer, owner, ledger }) => {
     },
     'opensensor:sample_interval_s': template['opensensor:sample_interval_s'],
     'opensensor:mobility': footer.thing.mobility,
-    // Only firmware that writes slot names writes file.counter, so the field also says the names can be computed.
-    ...(footer.file.counter === undefined ? {} : { 'opensensor:rotation_interval_s': footer.file.rotation_interval_s }),
     ...(primary ? { 'opensensor:primary': primary } : {}),
     'partition:scheme': 'hive',
     'partition:strategy': 'temporal',

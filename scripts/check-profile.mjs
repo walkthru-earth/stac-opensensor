@@ -579,6 +579,14 @@ const noItem = {
   'a rotation of 1200 s': (f) => {
     f.footerDoc.file.rotation_interval_s = 1200;
   },
+  'a slot name with a rotation of 1800 s': (f) => {
+    f.footerDoc.file.rotation_interval_s = 1800;
+  },
+  'a data_1310 name, a slot is always 15 minutes': (f) => {
+    f.file.name = 'data_1310.parquet';
+    f.footerDoc.file.rotation_interval_s = 600;
+    f.rows.event_time_utc_us = f.rows.event_time_utc_us.map((t) => t + 600e6);
+  },
   'a data_1300_01 name': (f) => {
     f.file.name = 'data_1300_01.parquet';
   },
@@ -621,13 +629,13 @@ const noItem = {
 }
 
 // The two name forms. A further file of a window ends in _02 to _99 and gets an Item of its own.
-// A file named before slot names keeps its boot name, and its Item has none of the four slot fields.
+// A file named before slot names keeps its boot name, and its Item has none of the three slot fields.
 {
   const [file, item, fixture] = itemOf('fixed');
   const { doc: template } = templates.get(`1220${fixture.footerDoc.template.sha256}`);
   const build = (name) => buildItem({ file: { ...fixture.file, name: `${name}.parquet` }, rows: fixture.rows,
     footer: fixture.footerDoc, template }).item;
-  const slotFields = ['rotation_interval_s', 'boot_id', 'sequence_range', 'file_counter'].map((k) => `opensensor:${k}`);
+  const slotFields = ['boot_id', 'sequence_range', 'file_counter'].map((k) => `opensensor:${k}`);
   const second = build('data_1300_02');
   report(file, second ? checkItem(file.replace('data_1300', 'data_1300_02'), second, collectionOf(file, item), fixture.footerDoc)
     .map((e) => `a data_1300_02 Item fails, ${e}`) : ['data_1300_02 gives no Item']);
@@ -647,13 +655,14 @@ const noItem = {
     'a reversed sequence range': ['opensensor:sequence_range', [2970, 2881]],
     'a sequence range shorter than its rows': ['opensensor:sequence_range', [2881, 2969]],
     'a negative file counter': ['opensensor:file_counter', -1],
-    'a rotation of 1200 s': ['opensensor:rotation_interval_s', 1200],
   };
   for (const [what, [key, value]] of Object.entries(broken)) {
     const doc = structuredClone(item);
     doc.properties[key] = value;
     mustFail(file, `an Item with ${what}`, shared.itemErrors(file, doc));
   }
+  mustFail(file, 'an Item id with data_1310', shared.itemErrors(file.replace('data_1300', 'data_1310'),
+    JSON.parse(JSON.stringify(item).replaceAll('data_1300', 'data_1310'))));
   // The date in the id keeps it unique, since data_1300 comes back every day.
   for (const [what, id] of [['no date in its id', 'data_1300'], ['the next date in its id', '2026-10-25_data_1300']]) {
     mustFail(file, `a slot name Item with ${what}`, shared.itemErrors(file, { ...item, id }));

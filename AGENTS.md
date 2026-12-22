@@ -86,7 +86,9 @@ See [PROFILE.md](PROFILE.md#writers).
   The mobile app uses `com.uber:h3` 4.5.1 (h3-java) on the JVM and Android, and a vendored H3 C 4.5.0 on iOS.
 - Canonical geometry, `bbox` and Collection `extent.spatial` compare within 1e-9 degrees (`TOLERANCE` in `canonical.mjs`).
   Change the builder and the PROFILE Canonical form table together.
-- The window start is floor(earliest row seconds / `rotation_interval_s`) × `rotation_interval_s`, from the smallest `event_time_utc_us`.
+- The window of a slot name is always 15 minutes. The window start is floor(earliest row seconds / 900) × 900, from the smallest
+  `event_time_utc_us`. A boot name uses the footer `rotation_interval_s` instead, 600, 900, 1800 or 3600.
+- Readers drop repeats by Thing, boot id and `sequence`, never by time.
   File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300`.
 - The Item `id` of a slot name is `YYYY-MM-DD_data_HHMM`, unique in the Collection. A boot name is its own `id`. `itemIdOf` and
   `fileNameOf` in `canonical.mjs` convert.

@@ -89,7 +89,6 @@
     "end_datetime": "2026-10-24T08:29:50.375Z",
     "opensensor:mobility": "moving",
     "opensensor:sample_interval_s": 10,
-    "opensensor:rotation_interval_s": 900,
     "opensensor:boot_id": "5e9d0c7b31a84f62b8d47a10c3e6f295",
     "opensensor:sequence_range": [
       412,

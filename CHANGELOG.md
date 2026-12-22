@@ -13,12 +13,13 @@ The next minor version ships together with regenerated firmware templates.
 ### Added
 
 - File names a reader can work out from the time, OD-2026-12-22-1. A data file is `data_HHMM.parquet`, the UTC start of its
-  rotation window, and a further file of the same window is `data_HHMM_02.parquet` to `_99`. Its File Item has the same name with `.json`,
+  15 minute window, so `MM` is 00, 15, 30 or 45. A further file of the same window is `data_HHMM_02.parquet` to `_99`.
+  Its File Item has the same name with `.json`,
   and its `id` starts with the UTC date, `2026-10-24_data_1300`, so it stays unique in the Collection.
   Files with the earlier name `data_HHMM_<boot>_<first>-<last>-<attempt>` stay valid and are never renamed.
   A board still uses that name when it cannot prove that a slot name is free
-- `opensensor:rotation_interval_s`, `opensensor:boot_id`, `opensensor:sequence_range` and `opensensor:file_counter` in the File Item
-  of a slot name, and `opensensor:rotation_interval_s` in the Collection. An Item with an earlier name has none of them
+- `opensensor:boot_id`, `opensensor:sequence_range` and `opensensor:file_counter` in the File Item of a slot name.
+  An Item with an earlier name has none of them
 - Footer `file.counter`, the number of the file within its boot. It was only in the file name before
 - Display hints on columns. Core `title` and `description`, `opensensor:title_i18n` and `opensensor:description_i18n` maps,
   `opensensor:decimals` and `opensensor:group`, in templates and Collections
@@ -106,8 +107,12 @@ The next minor version ships together with regenerated firmware templates.
 ### Changed
 
 - The CoreS3 and Waveshare example and golden files have slot names. The CrowPanel ones keep a boot name, so both forms are tested.
-  The CoreS3 rows gain the `sequence` column. The month Catalog titles a further file of a window with `, file 2`
-- A Thing AGENTS.md says how to find a file from the time when its Collection has `opensensor:rotation_interval_s`
+  The CoreS3 and CrowPanel rows gain the `sequence` column. The month Catalog titles a further file of a window with `, file 2`
+- Readers drop repeated rows by Thing, boot id and `sequence`, and no longer by Thing and time. After a clock correction two
+  real rows can have the same time. The example query does so too
+- The PROFILE tells readers to look again for late files, up to the whole Thing each month, and to look for the `.parquet`,
+  because a file with no location has no Item
+- A Thing AGENTS.md says how to find a file from the time
 - The CoreS3, CrowPanel and ePaper-3.97 template copies move to dicts `336d7e6c…`, `c0d0e077…` and `ebe7a1c2…`, byte for byte from
   firmware commit `9f6c16ed`, the one their footers pin. Only the dictionary link and digest differ from the copies before.
   The footers, board registry entries, examples and golden files follow

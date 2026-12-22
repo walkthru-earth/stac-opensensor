@@ -77,13 +77,13 @@ if (partial.length !== 3 || partial.filter((r) => r.column_name === null && r.me
   errors.push(`files with no template do not stay in the result, ${JSON.stringify(partial)}`);
 }
 
-// A retried upload repeats rows under another attempt number, and a template can sit in two folders. Neither counts twice.
+// A copy repeats rows under another name of either form, and a template can sit in two folders. Neither counts twice.
 const once = JSON.stringify(await query(SQL));
 const copies = mkdtempSync(join(tmpdir(), 'check-query-'));
 try {
   cpSync(golden, join(copies, 'data'), { recursive: true });
-  for (const name of readdirSync(golden, { recursive: true }).filter((n) => n.endsWith('-0.parquet'))) {
-    cpSync(join(golden, name), join(copies, 'data', name.replace(/-0\.parquet$/, '-1.parquet')));
+  for (const name of readdirSync(golden, { recursive: true }).filter((n) => n.endsWith('.parquet'))) {
+    cpSync(join(golden, name), join(copies, 'data', name.replace(/-0\.parquet$|\.parquet$/, (end) => (end === '.parquet' ? '_02.parquet' : '-1.parquet'))));
   }
   for (const folder of ['templates-a', 'templates-b']) cpSync('templates', join(copies, folder), { recursive: true });
   // The geometry column is a SHOULD, so a store may have none.
@@ -93,7 +93,7 @@ try {
     await connection.run(`COPY (SELECT * EXCLUDE (geometry) FROM '${path}') TO '${join(copies, `flat-${i}.parquet`)}'
       (FORMAT parquet, KV_METADATA {opensensor: '${footer.replaceAll("'", "''")}'})`);
   }
-  for (const [what, name, glob] of [['a store with no geometry column', 'data', 'flat-*.parquet'], ['a retried upload', 'data', 'data/*/*.parquet'], ['a template in two folders', 'templates', 'templates-*/*/*.json']]) {
+  for (const [what, name, glob] of [['a store with no geometry column', 'data', 'flat-*.parquet'], ['a copy of every file', 'data', 'data/*/*.parquet'], ['a template in two folders', 'templates', 'templates-*/*/*.json']]) {
     const got = JSON.stringify(await query(setVariable(SQL, name, join(copies, glob))));
     if (got !== once) errors.push(`${what} changes the result to ${got}`);
   }

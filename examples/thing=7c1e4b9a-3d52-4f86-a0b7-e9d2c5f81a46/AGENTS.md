@@ -11,15 +11,15 @@ This folder is one OpenSensor Thing, `7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46`. Its
 - The store is Amazon S3, described by `storage:schemes` in collection.json.
 - One file over https is
   `https://cairo-bike-sensor.s3.eu-central-1.amazonaws.com/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=YYYY/month=MM/day=DD/<file>.parquet`.
-- `<file>` is `data_HHMM`, the UTC start of its 900 s window. More files of the window are `data_HHMM_02`,
+- `<file>` is `data_HHMM`, the UTC start of its 15 minute window. More files of the window are `data_HHMM_02`,
   `data_HHMM_03` and so on.
-- To find them without a listing, ask for each name in turn and stop after two in a row are missing. A window after
-  `updated` is not uploaded yet.
+- To find them without a listing, ask for each `.parquet` in turn and stop after two in a row are missing.
+- Only a listing finds every file. An older file has a boot id in its name. A file can arrive weeks late, so list again.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
 - GDAL opens one file at a time as
   `/vsis3/cairo-bike-sensor/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=YYYY/month=MM/day=DD/<file>.parquet`
   with `AWS_REGION=eu-central-1` and `AWS_NO_SIGN_REQUEST=YES`.
-- Each file has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
+- A file with a location has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
 
 ## Schema
 
@@ -44,6 +44,7 @@ This folder is one OpenSensor Thing, `7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46`. Its
 - `opensensor:plausible_range` flags suspect values. It does not mark them missing.
 - `opensensor:aggregate` says how a column rolls up over time, such as mean or mode.
 - One window can hold more than one file, after a reboot for example. Read them all.
+- A repeated row has the same Thing, boot id and `sequence`. Drop repeats by those and never by time.
 
 ## Queries
 
