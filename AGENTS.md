@@ -106,6 +106,8 @@ See [PROFILE.md](PROFILE.md#writers).
   40 character commit (OD-2026-11-04-C). The [templates/](templates) folder here holds byte for byte example copies,
   not a template host. Never hand edit them. A refresh from a newer firmware commit, and the rebuild of the examples
   it causes, is a contract change that ships as a new version.
+- Keep one copy per board, the one its current firmware footer names. A refresh removes the older copy, whose bytes stay at the
+  pinned firmware commit that a file's footer names. Keep the older copy too only while files in a public store still name it.
 - The copies here are named by `<firmware.dict>`, as in the firmware. A catalog mirror in PROFILE is named by the
   template SHA-256 instead. `check-profile` enforces the dict name, so never rename these files.
 - The firmware repo vendors the four schemas in `tools/stac_opensensor/v0.1.0/`, and `PROFILE.md` and

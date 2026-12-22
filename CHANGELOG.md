@@ -97,6 +97,11 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Changed
 
+- The CoreS3, CrowPanel and ePaper-3.97 template copies move to dicts `336d7e6c…`, `c0d0e077…` and `ebe7a1c2…`, byte for byte from
+  firmware commit `9f6c16ed`, the one their footers pin. Only the dictionary link and digest differ from the copies before.
+  The footers, board registry entries, examples and golden files follow
+- The definitions of `last_storage_write_time` and `last_storage_sync_time` say what every board stores, a duration in microseconds.
+  They said time since boot. The names and the unit stay
 - The Waveshare SIM7670G template copy moves to `waveshare-sim7670g-telemetry-v7`, dict `b872d333…`, with a SEN63C and an SPS30
   beside the PMS5003T, firmware PR #308. Its first 62 columns are unchanged. Its footer, board registry entry, example Thing and
   golden file follow

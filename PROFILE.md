@@ -833,10 +833,10 @@ They share one root Catalog here to keep the example small. In a real store the 
 
 | File | Layer |
 | --- | --- |
-| [templates/m5stack-cores3/f4f81218….json](templates/m5stack-cores3/f4f81218dc80d1a8e6db043197a2f7180c4f075f9e8348df30eaceef44d68370.json) | CoreS3 template, `cores3-telemetry-v6`, 81 columns |
+| [templates/m5stack-cores3/336d7e6c….json](templates/m5stack-cores3/336d7e6c887e32ec5f6c8daf707883a3da584868dae01a9ce310f8745fe50309.json) | CoreS3 template, `cores3-telemetry-v6`, 81 columns |
 | [templates/waveshare-esp32-s3-sim7670g/b872d333….json](templates/waveshare-esp32-s3-sim7670g/b872d333e2f680b18069dcb0c308d5595f62bf7146a4c7739317551f6ed0e5d8.json) | Waveshare template, `waveshare-sim7670g-telemetry-v7`, 88 columns, three particle sensors |
-| [templates/elecrow-crowpanel-epaper-42/e7279c4e….json](templates/elecrow-crowpanel-epaper-42/e7279c4edbe87071e4a51889124a43d7ffcd1977c79c8575887ae35bdee10903.json) | CrowPanel template, `crowpanel-epaper-telemetry-v1`, 39 columns |
-| [templates/waveshare-esp32-s3-epaper-397/a19c450b….json](templates/waveshare-esp32-s3-epaper-397/a19c450b6fc5bc4bb76e9b52e03aa75bee05cd3c1505d961771279366c820439.json) | Waveshare ePaper-3.97 template, `waveshare-epaper-397-telemetry-v1`, 39 columns, with no example Thing |
+| [templates/elecrow-crowpanel-epaper-42/c0d0e077….json](templates/elecrow-crowpanel-epaper-42/c0d0e077186369e6bb68ec598748a538f3d781012cb101ff1d73423ebdd19243.json) | CrowPanel template, `crowpanel-epaper-telemetry-v1`, 39 columns |
+| [templates/waveshare-esp32-s3-epaper-397/ebe7a1c2….json](templates/waveshare-esp32-s3-epaper-397/ebe7a1c200fb2e94d94df6dd6bb1bde8a6633fa6efe34b48e2d833de8bb727db.json) | Waveshare ePaper-3.97 template, `waveshare-epaper-397-telemetry-v1`, 39 columns, with no example Thing |
 | [examples/catalog.json](examples/catalog.json), [README.md](examples/README.md), [AGENTS.md](examples/AGENTS.md) | Root Catalog of the catalog host with its README and agent guide |
 | [examples/thing=3f2b9c1e…/README.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/README.md) | README of the fixed Thing on Source Cooperative, a mirror hosted by Walkthru.Earth |
 | [examples/thing=3f2b9c1e…/AGENTS.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/AGENTS.md) | Its guide for AI agents |

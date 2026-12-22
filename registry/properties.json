@@ -603,22 +603,24 @@
         "en": "Last storage sync"
       },
       "definition": {
-        "en": "Monotonic time since boot of the last sync to storage."
+        "en": "How long the last flush and sync of a data file to storage took, in microseconds. Zero until the first sync since boot."
       },
       "group": "device",
       "unit": "us",
-      "decimals": 0
+      "decimals": 0,
+      "note": "A duration, not a point in time. The name says time and stays, since published files carry it."
     },
     "urn:walkthru-earth:property:last_storage_write_time": {
       "label": {
         "en": "Last storage write"
       },
       "definition": {
-        "en": "Monotonic time since boot of the last write to storage."
+        "en": "How long the last data file took from opening to finishing on storage, in microseconds. It includes any wait for more rows while the file was open. Zero until the first file since boot."
       },
       "group": "device",
       "unit": "us",
-      "decimals": 0
+      "decimals": 0,
+      "note": "A duration, not a point in time. The name says time and stays, since published files carry it."
     },
     "urn:walkthru-earth:property:location_source": {
       "label": {
