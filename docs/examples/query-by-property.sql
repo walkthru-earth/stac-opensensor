@@ -8,6 +8,7 @@
 -- AGENTS.md gives. A row with no column_name means its template is not in the folder, or has no such column.
 -- A board can run a newer or older template than this repository holds. Then set templates to the template.href of the
 -- file's footer, or to a list, ['templates/*/*.json', 'https://...']. The digest check stays the same.
+-- A file with no opensensor footer is not an OpenSensor data file, so it is left out.
 SET TimeZone = 'UTC';
 SET VARIABLE data = 'fixtures/golden/*/*.parquet';
 SET VARIABLE templates = 'templates/*/*.json';
@@ -17,7 +18,8 @@ WITH template_columns AS (
   -- The digest is over the exact template bytes, so a template that was reformatted never matches.
   SELECT sha256(content) AS template,
     unnest(json_extract(content, '$.item_assets.data."table:columns"[*]')) AS col
-  FROM read_text(getvariable('templates'))
+  -- The same template can sit in two places. It counts once.
+  FROM (SELECT DISTINCT content FROM read_text(getvariable('templates')))
 ),
 files AS (
   SELECT file_name AS filename, decode(value)::JSON AS footer
@@ -38,7 +40,11 @@ mapped AS (
 ),
 rows AS (
   SELECT filename, event_time_utc_us, to_json(data) AS cells
-  FROM (SELECT * EXCLUDE (geometry) FROM read_parquet(getvariable('data'), union_by_name = true, filename = true)) AS data
+  FROM (SELECT COLUMNS(lambda c: c <> 'geometry') FROM read_parquet(getvariable('data'), union_by_name = true, filename = true)) AS data
+  JOIN files USING (filename)
+  -- A retried upload repeats rows in a second file. One row stays for each Thing and time, from the last file by name.
+  QUALIFY event_time_utc_us IS NULL
+    OR row_number() OVER (PARTITION BY footer->>'$.thing.id', event_time_utc_us ORDER BY filename DESC) = 1
 ),
 samples AS (
   SELECT thing, board, name, unit, event_time_utc_us,
