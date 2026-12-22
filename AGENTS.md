@@ -86,9 +86,17 @@ See [PROFILE.md](PROFILE.md#writers).
   The mobile app uses `com.uber:h3` 4.5.1 (h3-java) on the JVM and Android, and a vendored H3 C 4.5.0 on iOS.
 - Canonical geometry, `bbox` and Collection `extent.spatial` compare within 1e-9 degrees (`TOLERANCE` in `canonical.mjs`).
   Change the builder and the PROFILE Canonical form table together.
-- The window start is floor(earliest row seconds / `rotation_interval_s`) × `rotation_interval_s`, from the smallest `event_time_utc_us`.
-  File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300_`.
-  The `year=/month=/day=` partition is the window's UTC date. The window is 600, 900, 1800 or 3600 s.
+- The window of a slot name is always 15 minutes. The window start is floor(earliest row seconds / 900) × 900, from the smallest
+  `event_time_utc_us`. A boot name uses the footer `rotation_interval_s` instead, 600, 900, 1800 or 3600.
+- Readers drop repeats by Thing, boot id and `sequence`, never by time.
+  File name `HHMM` is the UTC window start, not the earliest row time. A board that boots at 13:07 writes `data_1300`.
+- The Item `id` of a slot name is `YYYY-MM-DD_data_HHMM`, unique in the Collection. A boot name is its own `id`. `itemIdOf` and
+  `fileNameOf` in `canonical.mjs` convert.
+- A further file of a window is `data_1300_02` and up. Older files keep the boot name `data_HHMM_<boot>_<first>-<last>-<attempt>`.
+  `SLOT_NAME` and `BOOT_NAME` in `canonical.mjs` are the only copies of the two patterns in the scripts (OD-2026-12-22-1).
+  `json-schema/profile.json` holds them again, so change both together.
+  The `year=/month=/day=` partition is the window's UTC date. The window is 15 minutes. Older files with a boot name can
+  have 600, 900, 1800 or 3600 s.
 - The File Item data `href` is relative, `./<file>.parquet`. Item links are relative too and `datetime` is `null`.
 - A v0.1.0 File Item has two forms, told apart by its `parent` href. New Items use `../catalog.json` with a data `title`
   and `description`. Earlier Items keep `../../../collection.json` and neither, and the checks accept both (OD-2026-12-17-2).
@@ -149,7 +157,7 @@ Other scripts.
 - `npm run check-catalog-s3` runs the catalog host job on moto, a local S3 server, and reads the result with pystac.
   It needs uv, so it runs apart from `npm test`. The test workflow runs it as its own step.
 - `npm run --silent catalog -- <store>` prints what the catalog host job would write. Never pass `--write` for a real bucket
-  without the owner. It may write only the names in `HOST_FILE`, and must never write `_items.json`, which the board owns.
+  without the owner. It may write only the names in `HOST_FILE`.
   A listing may only add links. Only `--drop <uuid>` removes one, and a new guard needs a test that fails without it.
 - `npm run --silent canonical -- item <file.parquet>` prints the canonical Item of a data file, `compare <a.json> <b.json>` the differences.
   `--silent` keeps npm's banner out of the JSON, so `npm run --silent canonical -- item f.parquet > item.json` works.

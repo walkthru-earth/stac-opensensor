@@ -65,14 +65,15 @@ The `Catalog Dry Run` workflow of this repository runs the job by hand on a publ
 ## What it writes and what it leaves alone
 
 - It writes `catalog.json`, `README.md` and `AGENTS.md` in the root and in each year and month folder, and no other name.
-  It never writes a Parquet file, a File Item, a day index such as `_items.json` or a board's Collection and its pages.
+  It never writes a Parquet file, a File Item or a board's Collection and its pages.
 - It never deletes.
 - A file is written only when its bytes change. The same store gives the same bytes.
 - Months are written first and the root Catalog last, so a stopped run leaves no dead link behind.
 - On S3 each write is conditional, `If-Match` or `If-None-Match`. When another writer changed the file, the run stops with an error.
   Run it again. A store that ignores these headers has no such guard.
 - In a local folder it does not write through a symlink and skips a Thing folder that is one.
-- A File Item is a file named `data_HHMM_<boot>_<first>-<last>-<attempt>.json` in a day folder. Any other JSON there is ignored.
+- A File Item is a file named `data_HHMM.json` or `data_HHMM_02.json` and up in a day folder,
+  or with the earlier name `data_HHMM_<boot>_<first>-<last>-<attempt>.json`. Any other JSON there is ignored.
 - It reads the names of the File Items and not their content. `npm run validate` checks an Item.
 - It writes no `thumbnail.png` and no `items.parquet` yet.
 

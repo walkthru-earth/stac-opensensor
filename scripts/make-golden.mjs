@@ -81,7 +81,7 @@ for (const dir of readdirSync('fixtures').filter((n) => n.startsWith('thing=')))
     writeFileSync(parquet, new Uint8Array(writer.getBuffer()));
     const built = buildItem({ ...(await readDataFile(parquet)), template });
     if (built.none) throw new Error(`${name} gets no Item, ${built.none}`);
-    writeFileSync(join(out, `${built.item.id}.json`), `${JSON.stringify(built.item, null, 2)}\n`);
+    writeFileSync(parquet.replace(/\.parquet$/, '.json'), `${JSON.stringify(built.item, null, 2)}\n`);
     console.log(`${parquet} and its Item`);
   }
 }

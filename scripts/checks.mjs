@@ -6,7 +6,9 @@ import { basename } from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { cellsToMultiPolygon, cellToBoundary, getResolution, gridDisk, isValidCell, latLngToCell } from 'h3-js';
-import { RESOLUTION, TOLERANCE, bboxOf, differences } from './canonical.mjs';
+import {
+  FILE_NAME, RESOLUTION, TOLERANCE, bboxOf, differences, fileNameOf, isSlotName, itemIdOf, SLOT_S, windowOf, hhmmOf,
+} from './canonical.mjs';
 
 const repo = new URL('../', import.meta.url);
 export const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -342,22 +344,42 @@ export const before = (a, b) => {
   return fa.padEnd(width, '0') < fb.padEnd(width, '0');
 };
 
-// A File Item on its own. Its id is its file name and its data sits beside it.
+// A File Item on its own. Its id is its file name, after the date for a slot name, and its data sits beside it.
 export const itemErrors = (file, doc) => {
   const schema = [...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)];
   if (schema.length > 0) return schema;
   const errors = geometryErrors(doc);
   const stem = basename(file, '.json');
-  if (doc.id !== stem) {
-    errors.push(`id ${doc.id} is not the file name ${stem}`);
+  if (fileNameOf(doc.id) !== stem) {
+    errors.push(`id ${doc.id} is not that of the file name ${stem}`);
   }
-  if (doc.assets?.data?.href !== `./${doc.id}.parquet`) {
-    errors.push(`data href is not ./${doc.id}.parquet`);
+  if (doc.assets?.data?.href !== `./${stem}.parquet`) {
+    errors.push(`data href is not ./${stem}.parquet`);
   }
   if (before(doc.properties?.end_datetime, doc.properties?.start_datetime)) {
     errors.push('end_datetime is before start_datetime');
   }
+  errors.push(...slotErrors(doc));
   return [...errors, ...itemLinkErrors(doc)];
+};
+// The rules of an Item with a slot name that profile.json cannot hold.
+export const slotErrors = (doc) => {
+  const name = fileNameOf(doc.id);
+  if (!isSlotName(name)) return [];
+  const errors = [];
+  const props = doc.properties;
+  const window = windowOf(Date.parse(props.start_datetime) * 1000, SLOT_S);
+  if (name.slice(5, 9) !== hhmmOf(window)) {
+    errors.push(`HHMM in the file name is not ${hhmmOf(window)}, the start of the 15 minute window of start_datetime`);
+  } else if (doc.id !== itemIdOf(name, window)) {
+    errors.push(`id ${doc.id} does not start with the UTC date of its rotation window`);
+  }
+  // One file holds rows of one boot, and a boot never repeats a sequence number.
+  const [first, last] = props['opensensor:sequence_range'];
+  if (last - first + 1 < doc.assets.data['table:row_count']) {
+    errors.push('opensensor:sequence_range is out of order or shorter than table:row_count');
+  }
+  return errors;
 };
 // The link and form rules of a File Item. itemErrors runs them after the schemas pass. profile.json refuses a
 // mixed Item too, so these rules are tested on their own, with the schemas left out.
@@ -509,7 +531,7 @@ export const catalogErrors = (doc) => {
     const [root, parent] = month ? ['../../../catalog.json', '../catalog.json'] : ['../../catalog.json', '../collection.json'];
     if (!links.some((l) => l?.rel === 'root' && l.href === root)) errors.push(`root link is not ${root}`);
     if (!links.some((l) => l?.rel === 'parent' && l.href === parent)) errors.push(`parent link is not ${parent}`);
-    const child = month ? /^\.\/day=[0-9]{2}\/data_[0-9]{4}_[0-9a-f]{32}_[0-9]+-[0-9]+-[0-9]+\.json$/ : /^\.\/month=[0-9]{2}\/catalog\.json$/;
+    const child = month ? new RegExp(`^\\./day=[0-9]{2}/${FILE_NAME}\\.json$`) : /^\.\/month=[0-9]{2}\/catalog\.json$/;
     const rel = month ? 'item' : 'child';
     const type = month ? 'application/geo+json' : 'application/json';
     for (const link of links.filter((l) => l?.rel === rel)) {

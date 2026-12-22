@@ -11,12 +11,16 @@ This folder is one OpenSensor Thing, `3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13`. Its
 - The store is Source Cooperative, described by `storage:schemes` in collection.json.
 - One file over https is
   `https://data.source.coop/walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=YYYY/month=MM/day=DD/<file>.parquet`.
+- `<file>` is `data_HHMM`, the UTC start of its 15 minute window. More files of the window are `data_HHMM_02`,
+  `data_HHMM_03` and so on.
+- To find them without a listing, ask for each `.parquet` in turn and stop after two in a row are missing.
+- Only a listing finds every file. An older file has a boot id in its name. A file can arrive weeks late, so list again.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
 - GDAL opens one file at a time as
   `/vsis3/walkthru-earth/opensensor-space/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=YYYY/month=MM/day=DD/<file>.parquet`
   with `AWS_S3_ENDPOINT=data.source.coop`, `AWS_VIRTUAL_HOSTING=FALSE`, `AWS_REGION=us-west-2` and
   `AWS_NO_SIGN_REQUEST=YES`.
-- Each file has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
+- A file with a location has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
 
 ## Schema
 
@@ -36,7 +40,8 @@ This folder is one OpenSensor Thing, `3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13`. Its
 - `opensensor:settle_s` is the warm-up after power on. It removes no row, so skip those seconds yourself when needed.
 - `opensensor:plausible_range` flags suspect values. It does not mark them missing.
 - `opensensor:aggregate` says how a column rolls up over time, such as mean or mode.
-- After a reboot one window can hold more than one file, each named with its own boot id. Read them all.
+- One window can hold more than one file, after a reboot for example. Read them all.
+- A repeated row has the same Thing, boot id and `sequence`. Drop repeats by those and never by time.
 
 ## Queries
 

@@ -23,11 +23,11 @@ It only defines what STAC core and existing extensions do not already cover, see
     with a [README](examples/README.md) and an [agent guide](examples/AGENTS.md) beside it and beside each Thing
   - [Fixed Thing Collection](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/collection.json)
     is one CoreS3 Thing in one place, with its columns in `item_assets`
-  - [Fixed File Item](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=2026/month=10/day=24/data_1300_0f3a9c2e5b7d41e8a6c3f0b2d9e4a713_2881-2970-0.json)
+  - [Fixed File Item](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=2026/month=10/day=24/data_1300.json)
     is one uploaded file of that Thing, located by its H3 cell
   - [Moving Thing Collection](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/collection.json)
     is one Waveshare Thing on a bike
-  - [Moving File Item](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=2026/month=10/day=24/data_0815_5e9d0c7b31a84f62b8d47a10c3e6f295_412-487-0.json)
+  - [Moving File Item](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=2026/month=10/day=24/data_0815.json)
     is located by the union of the H3 cells it visited
   - [CrowPanel Thing Collection](examples/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/collection.json)
     is one CrowPanel e-paper Thing with a SEN63C, whose owner sets display hints and a main metric
@@ -90,6 +90,9 @@ Used at the top of a Collection and in Item Properties.
 | opensensor:sample_interval_s | number                                      | Seconds between samples |
 | opensensor:mobility          | string                                      | `fixed` when the Thing stays in one place, `moving` when it changes place |
 | opensensor:primary           | string                                      | Name of the column a client shows first, Collection only |
+| opensensor:boot_id           | string                                      | Random id of the boot that wrote the file, 32 lower case hex characters, Item only |
+| opensensor:sequence_range    | \[integer, integer]                         | Smallest and largest row sequence number of the file, counted within one boot, Item only |
+| opensensor:file_counter      | integer                                     | Number of the file within its boot, from 0, Item only |
 
 ### Additional Field Information
 

@@ -25,7 +25,7 @@ import {
 } from 'h3-js';
 import {
   RESOLUTION, TOLERANCE, EXT, bboxOf, geometryOf, buildItem, buildCollection, differences, windowOf, partitionOf, hhmmOf,
-  earliest, isLocated, microsOf, latestFile,
+  earliest, isLocated, microsOf, latestFile, fileNameOf,
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
 import {
@@ -176,13 +176,15 @@ const rebuildCollection = (doc, items) => {
 };
 
 // 4. Items
+// The boot id of an Item, a property beside a slot name and part of a boot name.
+const bootOf = (item) => item.properties?.['opensensor:boot_id'] ?? item.id.split('_')[2];
 const checkItem = (file, doc, collection, footer) => {
   const errors = [...shared.itemErrors(file, doc), ...checkLinks(file, doc)];
   if (!collection || collection.id !== doc.collection) {
     errors.push('collection link does not reach the Collection named by collection');
     return errors;
   }
-  if (!footer || footer.thing?.id !== doc.collection || !doc.id.includes(`_${footer.firmware?.boot_id}_`)) {
+  if (!footer || footer.thing?.id !== doc.collection || bootOf(doc) !== footer.firmware?.boot_id) {
     errors.push('no footer of this Thing and boot');
     return errors;
   }
@@ -197,7 +199,7 @@ const checkItem = (file, doc, collection, footer) => {
   if (!dirname(file).endsWith(partition)) {
     errors.push(`Item does not sit in ${partition}, the UTC date of its rotation window`);
   }
-  if (!doc.id.startsWith(`data_${hhmmOf(window)}_`)) {
+  if (fileNameOf(doc.id).slice(0, 9) !== `data_${hhmmOf(window)}`) {
     errors.push(`HHMM in the file name is not ${hhmmOf(window)}, the start of the rotation window of start_datetime`);
   }
   if (props['opensensor:sample_interval_s'] * 1000 !== footer.acquisition?.sample_interval_ms) {
@@ -368,8 +370,8 @@ const checkFooter = (doc, latest = true) => {
     if (collection['opensensor:sample_interval_s'] * 1000 !== doc.acquisition?.sample_interval_ms) {
       warn(doc.thing.id, 'footer sample_interval_ms differs from the template default in the Collection');
     }
-    if (!items.some(([, item]) => item.collection === doc.thing.id && item.id.includes(`_${doc.firmware?.boot_id}_`))) {
-      errors.push('no Item of this Thing carries firmware.boot_id in its file name');
+    if (!items.some(([, item]) => item.collection === doc.thing.id && bootOf(item) === doc.firmware?.boot_id)) {
+      errors.push('no Item of this Thing carries firmware.boot_id');
     }
   }
   return errors;
@@ -463,7 +465,7 @@ const brokenItems = {
       doc.bbox = bboxOf(doc.geometry);
     },
     'an absolute data href': (doc) => {
-      doc.assets.data.href = `https://data.source.coop/walkthru-earth/opensensor-space/${doc.id}.parquet`;
+      doc.assets.data.href = `https://data.source.coop/walkthru-earth/opensensor-space/${fileNameOf(doc.id)}.parquet`;
     },
     'a datetime': (doc) => {
       doc.properties.datetime = doc.properties.start_datetime;
@@ -491,7 +493,7 @@ const brokenItems = {
       doc.bbox = bboxOf(doc.geometry);
     },
     'an absolute data href': (doc) => {
-      doc.assets.data.href = `s3://walkthru-earth/opensensor-space/${doc.id}.parquet`;
+      doc.assets.data.href = `s3://walkthru-earth/opensensor-space/${fileNameOf(doc.id)}.parquet`;
     },
     'the fixed warning': (doc) => {
       doc.properties['anon:warning'] = 'The geometry is the H3 cell chosen by the owner, not the device position.';
@@ -507,16 +509,16 @@ for (const [mobility, cases] of Object.entries(brokenItems)) {
   }
 }
 
-// HHMM is the window start, not the earliest row. A board that boots at 13:07 still writes data_1300_.
+// HHMM is the window start, not the earliest row. A board that boots at 13:07 still writes data_1300.
 {
   const [file, item, fixture] = itemOf('fixed');
   const late = structuredClone(item);
   late.properties.start_datetime = '2026-10-24T13:07:42.5Z';
   report(file, checkItem(file, late, collectionOf(file, item), fixture.footerDoc)
-    .map((e) => `a data_1300_ Item whose earliest row is 13:07:42 fails, ${e}`));
-  const id = item.id.replace('data_1300_', 'data_1307_');
-  const renamed = { ...late, id, assets: { data: { ...late.assets.data, href: `./${id}.parquet` } } };
-  mustFail(file, 'a data_1307_ Item whose window starts at 13:00', checkItem(join(dirname(file), `${id}.json`), renamed,
+    .map((e) => `a data_1300 Item whose earliest row is 13:07:42 fails, ${e}`));
+  const id = item.id.replace('data_1300', 'data_1315');
+  const renamed = { ...late, id, assets: { data: { ...late.assets.data, href: './data_1315.parquet' } } };
+  mustFail(file, 'a data_1315 Item whose window starts at 13:00', checkItem(join(dirname(file), 'data_1315.json'), renamed,
     collectionOf(file, item), fixture.footerDoc), 'HHMM');
 }
 
@@ -571,11 +573,43 @@ const noItem = {
   'an undated name': (f) => {
     f.file.name = 'unsynced_0001.parquet';
   },
-  'a data_1315_ name for rows of the 13:00 window': (f) => {
-    f.file.name = f.file.name.replace('data_1300_', 'data_1315_');
+  'a data_1315 name for rows of the 13:00 window': (f) => {
+    f.file.name = f.file.name.replace('data_1300', 'data_1315');
   },
   'a rotation of 1200 s': (f) => {
     f.footerDoc.file.rotation_interval_s = 1200;
+  },
+  'a slot name with a rotation of 1800 s': (f) => {
+    f.footerDoc.file.rotation_interval_s = 1800;
+  },
+  'a data_1310 name, a slot is always 15 minutes': (f) => {
+    f.file.name = 'data_1310.parquet';
+    f.footerDoc.file.rotation_interval_s = 600;
+    f.rows.event_time_utc_us = f.rows.event_time_utc_us.map((t) => t + 600e6);
+  },
+  'a data_1300_01 name': (f) => {
+    f.file.name = 'data_1300_01.parquet';
+  },
+  'a data_1300_100 name': (f) => {
+    f.file.name = 'data_1300_100.parquet';
+  },
+  'a data_1305 name, no window starts there': (f) => {
+    f.file.name = 'data_1305.parquet';
+  },
+  'a slot name with no file.counter in the footer': (f) => {
+    delete f.footerDoc.file.counter;
+  },
+  'a slot name with a negative file.counter': (f) => {
+    f.footerDoc.file.counter = -1;
+  },
+  'a slot name with no boot id in the footer': (f) => {
+    delete f.footerDoc.firmware.boot_id;
+  },
+  'a slot name with no sequence column': (f) => {
+    delete f.rows.sequence;
+  },
+  'a slot name with a row that has no sequence': (f) => {
+    f.rows.sequence[3] = null;
   },
 };
 {
@@ -587,11 +621,59 @@ const noItem = {
     const built = buildItem({ file: f.file, rows: f.rows, footer: f.footerDoc, template: entry.doc });
     mustFail(file, `the rows of ${what}`, built.item ? [] : [built.none]);
   }
-  // A board that boots at 13:07 still writes data_1300_, and its rows still give an Item.
+  // A board that boots at 13:07 still writes data_1300, and its rows still give an Item.
   const late = structuredClone(fixture);
   late.rows.event_time_utc_us = late.rows.event_time_utc_us.map((t) => t + 420e6);
   const built = buildItem({ file: late.file, rows: late.rows, footer: late.footerDoc, template: entry.doc });
-  if (!built.item) report(file, [`data_1300_ rows that start at 13:07 give no Item, ${built.none}`]);
+  if (!built.item) report(file, [`data_1300 rows that start at 13:07 give no Item, ${built.none}`]);
+}
+
+// The two name forms. A further file of a window ends in _02 to _99 and gets an Item of its own.
+// A file named before slot names keeps its boot name, and its Item has none of the three slot fields.
+{
+  const [file, item, fixture] = itemOf('fixed');
+  const { doc: template } = templates.get(`1220${fixture.footerDoc.template.sha256}`);
+  const build = (name) => buildItem({ file: { ...fixture.file, name: `${name}.parquet` }, rows: fixture.rows,
+    footer: fixture.footerDoc, template }).item;
+  const slotFields = ['boot_id', 'sequence_range', 'file_counter'].map((k) => `opensensor:${k}`);
+  const second = build('data_1300_02');
+  report(file, second ? checkItem(file.replace('data_1300', 'data_1300_02'), second, collectionOf(file, item), fixture.footerDoc)
+    .map((e) => `a data_1300_02 Item fails, ${e}`) : ['data_1300_02 gives no Item']);
+  const bootName = `data_1300_${fixture.footerDoc.firmware.boot_id}_2881-2970-0`;
+  const old = build(bootName);
+  const oldErrors = (doc) => checkItem(file.replace('data_1300', bootName), doc, collectionOf(file, item), fixture.footerDoc);
+  report(file, old ? oldErrors(old).map((e) => `a boot name Item fails, ${e}`) : ['a boot name gives no Item']);
+  for (const key of slotFields) {
+    const without = structuredClone(item);
+    delete without.properties[key];
+    mustFail(file, `a slot name Item with no ${key}`, schemaErrors(profile, without), key);
+    mustFail(file, `a boot name Item with ${key}`, schemaErrors(profile,
+      { ...old, properties: { ...old.properties, [key]: item.properties[key] } }));
+  }
+  const broken = {
+    'a short boot id': ['opensensor:boot_id', '0f3a'],
+    'a reversed sequence range': ['opensensor:sequence_range', [2970, 2881]],
+    'a sequence range shorter than its rows': ['opensensor:sequence_range', [2881, 2969]],
+    'a negative file counter': ['opensensor:file_counter', -1],
+  };
+  for (const [what, [key, value]] of Object.entries(broken)) {
+    const doc = structuredClone(item);
+    doc.properties[key] = value;
+    mustFail(file, `an Item with ${what}`, shared.itemErrors(file, doc));
+  }
+  mustFail(file, 'an Item id with data_1310', shared.itemErrors(file.replace('data_1300', 'data_1310'),
+    JSON.parse(JSON.stringify(item).replaceAll('data_1300', 'data_1310'))));
+  // The date in the id keeps it unique, since data_1300 comes back every day.
+  for (const [what, id] of [['no date in its id', 'data_1300'], ['the next date in its id', '2026-10-25_data_1300']]) {
+    mustFail(file, `a slot name Item with ${what}`, shared.itemErrors(file, { ...item, id }));
+  }
+  // profile.json alone refuses a bare slot name as the id, so it cannot pass as a boot name with no slot fields.
+  const bare = { ...item, id: 'data_1300', properties: { ...item.properties } };
+  for (const key of slotFields) delete bare.properties[key];
+  mustFail(file, 'a bare slot name id with no slot fields, by profile.json', schemaErrors(profile, bare));
+  // Names in byte order are in time order, the plain name of a window before its further files.
+  const names = ['data_1245_99', 'data_1300', 'data_1300_02', 'data_1300_10', 'data_1315'].map((n) => `${n}.parquet`);
+  if (JSON.stringify([...names].reverse().sort()) !== JSON.stringify(names)) report(file, ['slot names do not sort by time']);
 }
 
 // The Collection takes its footer from the latest window start, then the latest end_datetime, then the greater name.

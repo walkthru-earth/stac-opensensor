@@ -80,18 +80,19 @@ test('a new File Item changes only its month, and other JSON in a day folder is 
   const dir = boardStore(t);
   write(dir);
   const month = `${OSU}/year=2026/month=10`;
-  const name = `data_1315_${'0'.repeat(32)}_1-9-0.json`;
-  writeFileSync(join(dir, month, 'day=24', name), '{}');
+  const names = ['data_1300_02.json', 'data_1315.json', `data_1330_${'0'.repeat(32)}_1-9-0.json`];
+  for (const name of names) writeFileSync(join(dir, month, 'day=24', name), '{}');
   for (const other of ['_items.json', 'items.json', 'data_index.json', 'data_unsynced_1.json',
+    'data_1300_01.json', 'data_1305.json', 'data_1300_2.json',
     `data_9999_${'0'.repeat(32)}_1-9-0.json`, `../day=99/data_1300_${'0'.repeat(32)}_1-9-0.json`]) {
     mkdirSync(dirname(join(dir, month, 'day=24', other)), { recursive: true });
     writeFileSync(join(dir, month, 'day=24', other), '{}');
   }
   assert.deepEqual(wrote(write(dir)), [`${month}/README.md`, `${month}/catalog.json`]);
   const items = readJson(dir, month, 'catalog.json').links.filter((l) => l.rel === 'item');
-  assert.equal(items.length, 2);
-  assert.equal(items[1].href, `./day=24/${name}`);
-  assert.equal(items[1].title, '24 October 2026, window from 13:15 UTC');
+  assert.deepEqual(items.map((l) => l.href), ['data_1300.json', ...names].map((name) => `./day=24/${name}`));
+  assert.deepEqual(items.map((l) => l.title), ['13:00 UTC', '13:00 UTC, file 2', '13:15 UTC', '13:30 UTC']
+    .map((at) => `24 October 2026, window from ${at}`));
 });
 
 test('an Item from a year the Collection does not link yet is reported', (t) => {

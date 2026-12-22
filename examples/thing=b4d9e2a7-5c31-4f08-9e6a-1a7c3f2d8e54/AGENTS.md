@@ -10,11 +10,15 @@ This folder is one OpenSensor Thing, `b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54`. Its
 - The store is Azure Blob Storage, described by `storage:schemes` in collection.json.
 - One file over https is
   `https://ridgeairdata.blob.core.windows.net/opensensor/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=YYYY/month=MM/day=DD/<file>.parquet`.
+- `<file>` is `data_HHMM`, the UTC start of its 15 minute window. More files of the window are `data_HHMM_02`,
+  `data_HHMM_03` and so on.
+- To find them without a listing, ask for each `.parquet` in turn and stop after two in a row are missing.
+- Only a listing finds every file. An older file has a boot id in its name. A file can arrive weeks late, so list again.
 - Set `hive_types` so the zero padded keys read as integers, and `union_by_name = true`.
 - GDAL opens one file at a time as
   `/vsiaz/opensensor/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=YYYY/month=MM/day=DD/<file>.parquet` with
   `AZURE_STORAGE_ACCOUNT=ridgeairdata` and `AZURE_NO_SIGN_REQUEST=YES`.
-- Each file has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
+- A file with a location has a STAC Item beside it, `<file>.json`, with row count, time range and column statistics.
 
 ## Schema
 
@@ -32,7 +36,8 @@ This folder is one OpenSensor Thing, `b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54`. Its
 - `opensensor:settle_s` is the warm-up after power on. It removes no row, so skip those seconds yourself when needed.
 - `opensensor:plausible_range` flags suspect values. It does not mark them missing.
 - `opensensor:aggregate` says how a column rolls up over time, such as mean or mode.
-- After a reboot one window can hold more than one file, each named with its own boot id. Read them all.
+- One window can hold more than one file, after a reboot for example. Read them all.
+- A repeated row has the same Thing, boot id and `sequence`. Drop repeats by those and never by time.
 
 ## Queries
 

@@ -32,7 +32,7 @@
     },
     {
       "rel": "item",
-      "href": "./day=24/data_1300_0f3a9c2e5b7d41e8a6c3f0b2d9e4a713_2881-2970-0.json",
+      "href": "./day=24/data_1300.json",
       "type": "application/geo+json",
       "title": "24 October 2026, window from 13:00 UTC"
     }
