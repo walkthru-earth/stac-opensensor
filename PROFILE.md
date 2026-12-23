@@ -619,9 +619,7 @@ Notes on the others.
 - `battery_percent` stops at 100 on a CoreS3. On a Waveshare V2 it is the value of the fuel gauge, up to about 120.
 - After a merge without footers, a `pm25_cf1_ug_m3` value marks a Plantower row and a `pm4_ug_m3` value a Sensirion row.
 
-**Not built yet.** The copies in `templates/`, `fixtures/` and `examples/` still have the columns of before, with
-`boot_id_hi`, `h3_resolution` and ids by position. The firmware build generates the new templates, and they replace these copies.
-The checks know those four templates by their digest and let them pass until then. Any other template must follow the list.
+The firmware generates the templates in `templates/` from this list, and the checks hold every template to it.
 
 ## Display hints
 
@@ -886,7 +884,7 @@ Three version strings sit in a footer and each means something different.
 | Field | Changes when |
 | --- | --- |
 | `firmware.version` | Any firmware release, such as `idf-cores3-parquet-v6.23` |
-| `firmware.schema` | The column layout changes. It equals the template `id`, such as `cores3-telemetry-v6` |
+| `firmware.schema` | The column layout changes. It equals the template `id`, such as `cores3-telemetry-v7` |
 | `dictionary.version` | The dictionary text changes. Only a label, the digest `dictionary.sha256` identifies it |
 
 `clock` holds one moment in two clocks, UTC and microseconds since boot. The time since boot of any row is
@@ -931,7 +929,7 @@ Firmware and app docs cite this profile by its full 40 character commit.
 | --- | --- | --- |
 | type | `"OpenSensorTemplate"` | **REQUIRED** |
 | template_version | string | **REQUIRED**. `0.1.` then the patch, such as `"0.1.0"` |
-| id | string | **REQUIRED**. Firmware schema name, such as `cores3-telemetry-v6` |
+| id | string | **REQUIRED**. Firmware schema name, such as `cores3-telemetry-v7` |
 | title | string | Board and sensor names |
 | keywords | \[string] | Search terms, copied to the Collection |
 | instruments | \[string] | **REQUIRED**. Procedures, copied to the Collection |
@@ -1035,10 +1033,10 @@ They share one root Catalog here to keep the example small. In a real store the 
 
 | File | Layer |
 | --- | --- |
-| [templates/m5stack-cores3/336d7e6c….json](templates/m5stack-cores3/336d7e6c887e32ec5f6c8daf707883a3da584868dae01a9ce310f8745fe50309.json) | CoreS3 template, `cores3-telemetry-v6`, 81 columns |
-| [templates/waveshare-esp32-s3-sim7670g/b872d333….json](templates/waveshare-esp32-s3-sim7670g/b872d333e2f680b18069dcb0c308d5595f62bf7146a4c7739317551f6ed0e5d8.json) | Waveshare template, `waveshare-sim7670g-telemetry-v7`, 88 columns, three particle sensors |
-| [templates/elecrow-crowpanel-epaper-42/c0d0e077….json](templates/elecrow-crowpanel-epaper-42/c0d0e077186369e6bb68ec598748a538f3d781012cb101ff1d73423ebdd19243.json) | CrowPanel template, `crowpanel-epaper-telemetry-v1`, 39 columns |
-| [templates/waveshare-esp32-s3-epaper-397/ebe7a1c2….json](templates/waveshare-esp32-s3-epaper-397/ebe7a1c200fb2e94d94df6dd6bb1bde8a6633fa6efe34b48e2d833de8bb727db.json) | Waveshare ePaper-3.97 template, `waveshare-epaper-397-telemetry-v1`, 39 columns, with no example Thing |
+| [templates/m5stack-cores3/66a8ddb5….json](templates/m5stack-cores3/66a8ddb5c75809db24018273705fbe1a53899818fcebce878d7846e235c80fa6.json) | CoreS3 template, `cores3-telemetry-v7`, 38 columns |
+| [templates/waveshare-esp32-s3-sim7670g/af5cb12e….json](templates/waveshare-esp32-s3-sim7670g/af5cb12e6541840adcf96908b8c48766f564d10306617aa93329a6cb86492b1c.json) | Waveshare template, `waveshare-sim7670g-telemetry-v8`, 50 columns, three particle sensors |
+| [templates/elecrow-crowpanel-epaper-42/4d346d34….json](templates/elecrow-crowpanel-epaper-42/4d346d345f8035bdf6e51f88e28e182223ef916e125bb33f7febc8e03907ed12.json) | CrowPanel template, `crowpanel-epaper-telemetry-v2`, 16 columns |
+| [templates/waveshare-esp32-s3-epaper-397/158c62c6….json](templates/waveshare-esp32-s3-epaper-397/158c62c61074d1d1cd48622792f693b94f24255b8c3ae8d52e5ac0f9ad923c63.json) | Waveshare ePaper-3.97 template, `waveshare-epaper-397-telemetry-v2`, 16 columns, with no example Thing |
 | [examples/catalog.json](examples/catalog.json), [README.md](examples/README.md), [AGENTS.md](examples/AGENTS.md) | Root Catalog of the catalog host with its README and agent guide |
 | [examples/thing=3f2b9c1e…/README.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/README.md) | README of the fixed Thing on Source Cooperative, a mirror hosted by Walkthru.Earth |
 | [examples/thing=3f2b9c1e…/AGENTS.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/AGENTS.md) | Its guide for AI agents |

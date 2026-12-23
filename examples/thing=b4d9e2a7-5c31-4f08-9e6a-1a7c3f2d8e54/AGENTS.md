@@ -26,9 +26,9 @@ This folder is one OpenSensor Thing, `b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54`. Its
 
 - `event_time_utc_us` is the sample time in UTC microseconds, `TIMESTAMP(MICROS, UTC)`.
 - `geometry` is the centre of the H3 resolution 8 cell, never the device position.
-- Measurement columns are `pm1_mass_ug_m3`, `pm25_mass_ug_m3`, `pm4_mass_ug_m3`, `pm10_mass_ug_m3`,
-  `ambient_temperature_c`, `relative_humidity_percent` and `co2_ppm`.
-- The main metric is `pm25_mass_ug_m3`.
+- Measurement columns are `pm1_ug_m3`, `pm25_ug_m3`, `pm10_ug_m3`, `pm4_ug_m3`, `ambient_temperature_c`,
+  `relative_humidity_percent` and `co2_ppm`.
+- The main metric is `pm25_ug_m3`.
 - Units are UCUM codes in `unit` of each column in collection.json. `opensensor:property` names the quantity.
 - A null value means no valid reading. A missing reading is never written as zero.
 
@@ -46,7 +46,7 @@ This folder is one OpenSensor Thing, `b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54`. Its
 ```sql
 CREATE SECRET (TYPE azure, ACCOUNT_NAME 'ridgeairdata');
 SELECT date_trunc('hour', event_time_utc_us) AS hour,
-  avg(pm25_mass_ug_m3) FILTER (WHERE sen6x_status = 4) AS mean_pm25_mass_ug_m3
+  avg(pm25_ug_m3) FILTER (WHERE sensor_status = 4) AS mean_pm25_ug_m3
 FROM read_parquet(
   'az://opensensor/thing=b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54/year=*/month=*/day=*/*.parquet',
   hive_partitioning = true,
