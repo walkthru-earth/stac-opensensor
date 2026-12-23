@@ -60,7 +60,6 @@ The schema is [json-schema/template.json](json-schema/template.json). The three 
 - `item_assets.data` holds `table:columns`, one object per Parquet column.
 
 Each column carries these fields. The example is the PM2.5 column of a board with a SEN63C.
-The copies in [templates/](templates) still have the older names until the firmware build replaces them.
 
 ```json
 {
