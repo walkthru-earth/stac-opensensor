@@ -1,5 +1,6 @@
--- One quantity across every board, whatever each board calls its column.
--- PM2.5 is pm25_atmospheric_ug_m3 from a Plantower sensor and pm25_mass_ug_m3 from a SEN63C. Both carry one opensensor:property.
+-- One quantity across every board and every sensor, whatever the column is called.
+-- PM2.5 is pm25_ug_m3 from the main sensor of each board. A second sensor has a prefix, such as sen6x_pm25_ug_m3.
+-- All carry one opensensor:property. To read only the main sensors, pm25_ug_m3 alone is enough.
 -- A board can measure one quantity with several sensors. The Waveshare SIM7670G has three for PM2.5. Each keeps its own
 -- rows in the result, and procedure names the sensor. Never average them together.
 -- The golden files hold synthetic values, not measurements. Do not compare the sensors by the means they give here.

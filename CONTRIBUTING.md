@@ -52,7 +52,7 @@ The template is plain JSON, not STAC. Your firmware build generates it, and the 
 The device reports that digest, and the app fetches the template and checks its bytes before it trusts a single column.
 The schema is [json-schema/template.json](json-schema/template.json). The three files in [templates/](templates) are full examples.
 
-- `id` and `firmware.schema` name your column set, such as `crowpanel-epaper-telemetry-v1`.
+- `id` and `firmware.schema` name your column set, such as `crowpanel-epaper-telemetry-v2`.
 - `firmware.dict` is the SHA-256 of your column dictionary. The template file name is that digest.
 - `firmware.live_keys` maps each column to its LIVE JSON key, at most 15 characters.
 - `firmware.proto_min` is the lowest sync protocol your board speaks.

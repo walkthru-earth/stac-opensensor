@@ -14,8 +14,9 @@ The next minor version ships together with regenerated firmware templates.
 
 - One shared column list for every board, `registry/columns.json`, OD-2026-12-22-2. It gives each column name its one type,
   unit, property and Parquet `field_id`, and lists the columns of each board, 38 on CoreS3, 16 on the two e-paper boards and
-  50 on the Waveshare V2. `check-profile` and `npm run validate` hold every new template to it. The bundled templates,
-  fixtures and examples keep the old columns until the firmware build generates the new ones.
+  50 on the Waveshare V2. `check-profile` and `npm run validate` hold every template to it. The bundled templates,
+  footers, fixtures, golden files and examples have these columns. The rows of the CoreS3 and CrowPanel fixtures now have
+  every column of their board
   `npm run check-columns` compares the list with the one on `main` and refuses a changed name, id, type or unit
 - Footer `clock`, `sensors` and `health`, required. The clock anchor, the sensor models with their column prefix, and the board
   counters at file close. They replace columns that had one value for a whole file. A sensor `serial` is only one the owner entered
@@ -121,6 +122,10 @@ The next minor version ships together with regenerated firmware templates.
 - The PROFILE tells readers to look again for late files, up to the whole Thing each month, and to look for the `.parquet`,
   because a file with no location has no Item
 - A Thing AGENTS.md says how to find a file from the time
+- The four template copies move to the shared columns, OD-2026-12-22-2, dicts `66a8ddb5…` CoreS3, `af5cb12e…` Waveshare V2,
+  `4d346d34…` CrowPanel and `158c62c6…` ePaper-3.97, byte for byte from firmware commit `2c290185`. The footers, board registry
+  entries, fixtures, golden files and examples follow. The example query reads `pm25_ug_m3`, and `check-profile` no longer lets
+  the older templates pass
 - The CoreS3, CrowPanel and ePaper-3.97 template copies move to dicts `336d7e6c…`, `c0d0e077…` and `ebe7a1c2…`, byte for byte from
   firmware commit `9f6c16ed`, the one their footers pin. Only the dictionary link and digest differ from the copies before.
   The footers, board registry entries, examples and golden files follow
@@ -170,6 +175,11 @@ The next minor version ships together with regenerated firmware templates.
 - The publish workflow also serves `registry/` beside the schemas
 - The publish workflow checks that every served schema and registry equals its repo file,
   and a daily workflow repeats the check for every released tag
+
+### Removed
+
+- The 50 property entries that only dropped columns used, such as `clock_epoch`, `storage_used` and `touch_point_count`,
+  OD-2026-12-22-2. A new board that measures one of them again adds its entry back
 
 ### Fixed
 
