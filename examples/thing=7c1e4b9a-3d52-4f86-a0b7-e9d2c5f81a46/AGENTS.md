@@ -27,15 +27,14 @@ This folder is one OpenSensor Thing, `7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46`. Its
 
 - `event_time_utc_us` is the sample time in UTC microseconds, `TIMESTAMP(MICROS, UTC)`.
 - `geometry` is the centre of the H3 resolution 8 cell, never the device position.
-- Measurement columns are `pm1_cf1_ug_m3`, `pm25_cf1_ug_m3`, `pm10_cf1_ug_m3`, `pm1_atmospheric_ug_m3`,
-  `pm25_atmospheric_ug_m3`, `pm10_atmospheric_ug_m3`, `particles_gt03_per_01l`, `particles_gt05_per_01l`,
-  `particles_gt10_per_01l`, `particles_gt25_per_01l`, `ambient_temperature_c`, `relative_humidity_percent`,
-  `pm1_mass_ug_m3`, `pm25_mass_ug_m3`, `pm4_mass_ug_m3`, `pm10_mass_ug_m3`, `sen6x_temperature_c`,
-  `sen6x_humidity_percent`, `co2_ppm`, `sen6x_nc05_per_cm3`, `sen6x_nc1_per_cm3`, `sen6x_nc25_per_cm3`,
-  `sen6x_nc4_per_cm3`, `sen6x_nc10_per_cm3`, `sps30_pm1_mass_ug_m3`, `sps30_pm25_mass_ug_m3`, `sps30_pm4_mass_ug_m3`,
-  `sps30_pm10_mass_ug_m3`, `sps30_nc05_per_cm3`, `sps30_nc1_per_cm3`, `sps30_nc25_per_cm3`, `sps30_nc4_per_cm3`,
-  `sps30_nc10_per_cm3` and `sps30_typical_particle_size_um`.
-- The main metric is `pm25_atmospheric_ug_m3`.
+- Measurement columns are `pm1_ug_m3`, `pm25_ug_m3`, `pm10_ug_m3`, `ambient_temperature_c`, `relative_humidity_percent`,
+  `pm1_cf1_ug_m3`, `pm25_cf1_ug_m3`, `pm10_cf1_ug_m3`, `particles_gt03_per_01l`, `particles_gt05_per_01l`,
+  `particles_gt10_per_01l`, `particles_gt25_per_01l`, `sen6x_pm1_ug_m3`, `sen6x_pm25_ug_m3`, `sen6x_pm10_ug_m3`,
+  `sen6x_pm4_ug_m3`, `sen6x_temperature_c`, `sen6x_humidity_percent`, `co2_ppm`, `sen6x_nc05_per_cm3`,
+  `sen6x_nc1_per_cm3`, `sen6x_nc25_per_cm3`, `sen6x_nc4_per_cm3`, `sen6x_nc10_per_cm3`, `sps30_pm1_ug_m3`,
+  `sps30_pm25_ug_m3`, `sps30_pm4_ug_m3`, `sps30_pm10_ug_m3`, `sps30_nc05_per_cm3`, `sps30_nc1_per_cm3`,
+  `sps30_nc25_per_cm3`, `sps30_nc4_per_cm3`, `sps30_nc10_per_cm3` and `sps30_typical_particle_size_um`.
+- The main metric is `pm25_ug_m3`.
 - Units are UCUM codes in `unit` of each column in collection.json. `opensensor:property` names the quantity.
 - A null value means no valid reading. A missing reading is never written as zero.
 
@@ -53,7 +52,7 @@ This folder is one OpenSensor Thing, `7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46`. Its
 ```sql
 CREATE SECRET (TYPE s3, REGION 'eu-central-1');
 SELECT date_trunc('hour', event_time_utc_us) AS hour,
-  avg(pm25_atmospheric_ug_m3) FILTER (WHERE pms_status = 4) AS mean_pm25_atmospheric_ug_m3
+  avg(pm25_ug_m3) FILTER (WHERE sensor_status = 4) AS mean_pm25_ug_m3
 FROM read_parquet(
   's3://cairo-bike-sensor/opensensor/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/year=*/month=*/day=*/*.parquet',
   hive_partitioning = true,

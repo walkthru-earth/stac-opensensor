@@ -18,36 +18,26 @@ Item is one Parquet file of 10 second samples.
 
 | Column | Type | Unit | Role | Quantity |
 | --- | --- | --- | --- | --- |
-| `schema_version` | int32 | `1` | referenceInformation | Row schema version |
-| `device_id` | int64 | `1` | referenceInformation | Device identifier |
-| `boot_id_hi` | int64 | `1` | referenceInformation | Boot identifier, high half |
-| `boot_id_lo` | int64 | `1` | referenceInformation | Boot identifier, low half |
-| `sequence` | int64 | `{count}` | referenceInformation | Sample sequence number |
-| `monotonic_us` | int64 | `us` | referenceInformation | Time since boot |
-| `scheduled_us` | int64 | `us` | referenceInformation | Scheduled sample time since boot |
-| `sample_jitter_us` | int64 | `us` | auxiliaryInformation | Sample jitter |
 | `event_time_utc_us` | int64 | `us` | coordinate | Time |
-| `clock_status` | int32 | `{code}` | qualityInformation | Clock status |
-| `pms_status` | int32 | `{code}` | qualityInformation | Particle sensor status |
-| `pms_age_ms` | int64 | `ms` | qualityInformation | Particle sensor frame age |
-| `pm1_cf1_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM1 mass concentration, CF=1 |
-| `pm25_cf1_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM2.5 mass concentration, CF=1 |
-| `pm10_cf1_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM10 mass concentration, CF=1 |
-| `pm1_atmospheric_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM1 mass concentration |
-| `pm25_atmospheric_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM2.5 |
-| `pm10_atmospheric_ug_m3` | int32 | `ug/m3` | physicalMeasurement | PM10 |
+| `boot_id` | int64 | `1` | referenceInformation | Boot identifier |
+| `sequence` | int32 | `{count}` | referenceInformation | Sample sequence number |
+| `time_source` | uint8 | `{code}` | qualityInformation | Time source |
+| `h3_cell_id` | int64 | `{h3_index}` | referenceInformation | H3 cell |
+| `location_source` | uint8 | `{code}` | qualityInformation | Location source |
+| `geometry` | geometry |  | coordinate | Cell centre point |
+| `sensor_status` | uint8 | `{code}` | qualityInformation | Particle sensor status |
+| `pm1_ug_m3` | float | `ug/m3` | physicalMeasurement | PM1 mass concentration |
+| `pm25_ug_m3` | float | `ug/m3` | physicalMeasurement | PM2.5 |
+| `pm10_ug_m3` | float | `ug/m3` | physicalMeasurement | PM10 |
+| `pm1_cf1_ug_m3` | float | `ug/m3` | physicalMeasurement | PM1 mass concentration, CF=1 |
+| `pm25_cf1_ug_m3` | float | `ug/m3` | physicalMeasurement | PM2.5 mass concentration, CF=1 |
+| `pm10_cf1_ug_m3` | float | `ug/m3` | physicalMeasurement | PM10 mass concentration, CF=1 |
 | `particles_gt03_per_01l` | int32 | `{particles}/dL` | physicalMeasurement | Particles larger than 0.3 µm |
 | `particles_gt05_per_01l` | int32 | `{particles}/dL` | physicalMeasurement | Particles larger than 0.5 µm |
 | `particles_gt10_per_01l` | int32 | `{particles}/dL` | physicalMeasurement | Particles larger than 1 µm |
 | `particles_gt25_per_01l` | int32 | `{particles}/dL` | physicalMeasurement | Particles larger than 2.5 µm |
 | `particles_gt50_per_01l` | int32 | `{particles}/dL` | physicalMeasurement | Particles larger than 5 µm |
 | `particles_gt100_per_01l` | int32 | `{particles}/dL` | physicalMeasurement | Particles larger than 10 µm |
-| `pms_firmware` | int32 | `{code}` | referenceInformation | Particle sensor firmware version |
-| `pms_error` | int32 | `{code}` | qualityInformation | Particle sensor error code |
-| `pms_frames` | int64 | `{count}` | qualityInformation | Particle sensor frames |
-| `pms_checksum_errors` | int64 | `{count}` | qualityInformation | Particle sensor checksum errors |
-| `pms_length_errors` | int64 | `{count}` | qualityInformation | Particle sensor length errors |
-| `imu_fresh_mask` | int32 | `{bitmask}` | qualityInformation | Motion sensor fresh mask |
 | `accel_x_g` | float | `[g]` | auxiliaryInformation | Acceleration X |
 | `accel_y_g` | float | `[g]` | auxiliaryInformation | Acceleration Y |
 | `accel_z_g` | float | `[g]` | auxiliaryInformation | Acceleration Z |
@@ -61,44 +51,11 @@ Item is one Parquet file of 10 second samples.
 | `light_ch0_raw` | int32 | `{raw_count}` | physicalMeasurement | Light, visible and infrared, raw |
 | `light_ch1_raw` | int32 | `{raw_count}` | physicalMeasurement | Light, infrared, raw |
 | `proximity_raw` | int32 | `{raw_count}` | physicalMeasurement | Proximity, raw |
-| `light_status` | int32 | `{code}` | qualityInformation | Light sensor status |
-| `proximity_status` | int32 | `{code}` | qualityInformation | Proximity sensor status |
+| `light_status` | uint8 | `{code}` | qualityInformation | Light sensor status |
 | `vbus_mv` | int32 | `mV` | auxiliaryInformation | USB bus voltage |
 | `battery_mv` | int32 | `mV` | auxiliaryInformation | Battery voltage |
-| `battery_percent` | int32 | `%` | auxiliaryInformation | Battery charge |
-| `charging_status` | int32 | `{code}` | auxiliaryInformation | Charging status |
-| `battery_current_ma` | int32 | `mA` | auxiliaryInformation | Battery current |
-| `external_5v_enabled` | int32 | `{boolean}` | auxiliaryInformation | External 5 V output on |
-| `usb_output_enabled` | int32 | `{boolean}` | auxiliaryInformation | USB output on |
-| `rtc_date_yyyymmdd` | int32 | `{YYYYMMDD}` | referenceInformation | Real time clock date |
-| `rtc_time_hhmmss` | int32 | `{hhmmss}` | referenceInformation | Real time clock time |
-| `rtc_read_ok` | int32 | `{boolean}` | qualityInformation | Real time clock read |
-| `touch_points` | int32 | `{count}` | auxiliaryInformation | Touch points |
-| `touch_x_px` | int32 | `{pixel}` | auxiliaryInformation | Touch X |
-| `touch_y_px` | int32 | `{pixel}` | auxiliaryInformation | Touch Y |
-| `heap_free_bytes` | int64 | `By` | auxiliaryInformation | Free heap memory |
-| `heap_min_free_bytes` | int64 | `By` | auxiliaryInformation | Lowest free heap memory |
-| `psram_free_bytes` | int64 | `By` | auxiliaryInformation | Free PSRAM |
-| `sd_total_bytes` | int64 | `By` | auxiliaryInformation | Storage capacity |
-| `sd_used_bytes` | int64 | `By` | auxiliaryInformation | Storage used |
-| `rows_dropped` | int64 | `{count}` | auxiliaryInformation | Dropped rows |
-| `sample_deadlines_missed` | int64 | `{count}` | auxiliaryInformation | Missed sample deadlines |
-| `storage_errors` | int64 | `{count}` | auxiliaryInformation | Storage errors |
-| `files_finalized` | int64 | `{count}` | auxiliaryInformation | Finalized files |
-| `last_write_us` | int64 | `us` | auxiliaryInformation | Last storage write |
-| `last_sync_us` | int64 | `us` | auxiliaryInformation | Last storage sync |
-| `queue_high_water` | int32 | `{count}` | auxiliaryInformation | Queue high water mark |
-| `ambient_temperature_c` | float | `Cel` | physicalMeasurement | Air temperature |
-| `relative_humidity_percent` | float | `%` | physicalMeasurement | Relative humidity |
-| `clock_epoch` | int32 | `{count}` | referenceInformation | Clock epoch |
-| `collection_completed_mono_us` | int64 | `us` | referenceInformation | Collection end since boot |
-| `pms_received_mono_us` | int64 | `us` | referenceInformation | Particle sensor frame time since boot |
-| `clock_anchor_mono_us` | int64 | `us` | referenceInformation | Clock anchor since boot |
-| `clock_anchor_utc_us` | int64 | `us` | referenceInformation | Clock anchor UTC time |
-| `h3_cell_id` | int64 | `{h3_index}` | referenceInformation | H3 cell |
-| `h3_resolution` | int32 | `1` | referenceInformation | H3 resolution |
-| `location_source` | uint8 | `{code}` | qualityInformation | Location source |
-| `geometry` | geometry |  | coordinate | Cell centre point |
+| `battery_percent` | float | `%` | auxiliaryInformation | Battery charge |
+| `charging_status` | uint8 | `{code}` | auxiliaryInformation | Charging status |
 
 ## Reading
 
@@ -124,9 +81,9 @@ Credit Osu air sensor owner when you use the data.
 
 - Producer Osu air sensor owner. Host Walkthru.Earth, <https://walkthru.earth>.
 - Measured by the board the
-  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/9f6c16ed7f11bd8dd5f4c52bf229dacfa18f17f8/docs/shared/templates/m5stack-cores3/336d7e6c887e32ec5f6c8daf707883a3da584868dae01a9ce310f8745fe50309.json)
+  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/2c290185a4db613935b36ff46ba6869b48ce45d7/docs/shared/templates/m5stack-cores3/66a8ddb5c75809db24018273705fbe1a53899818fcebce878d7846e235c80fa6.json)
   describes.
 - Columns from the
-  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b2a0f91d110de89c232c42f19e19905762a74b07/firmware/esp-idf-cores3/bringup/telemetry_fields.inc).
+  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b7ca67c2cd2f7f5dbec6a555b2b57a4c736af4df/firmware/esp-idf-cores3/bringup/telemetry_fields.inc).
 - The board wrote this README, the [Collection](./collection.json) and every File Item.
 - Locations are H3 resolution 8 cells, never the device position.

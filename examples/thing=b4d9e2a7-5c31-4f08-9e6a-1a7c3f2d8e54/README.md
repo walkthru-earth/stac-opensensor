@@ -18,45 +18,22 @@ second samples.
 
 | Column | Type | Unit | Role | Quantity |
 | --- | --- | --- | --- | --- |
-| `schema_version` | int32 | `1` | referenceInformation | Row schema version |
-| `device_id` | int64 | `1` | referenceInformation | Device identifier |
-| `boot_id_hi` | int64 | `1` | referenceInformation | Boot identifier, high half |
-| `boot_id_lo` | int64 | `1` | referenceInformation | Boot identifier, low half |
-| `sequence` | int64 | `{count}` | referenceInformation | Sample sequence number |
-| `monotonic_us` | int64 | `us` | referenceInformation | Time since boot |
-| `scheduled_us` | int64 | `us` | referenceInformation | Scheduled sample time since boot |
-| `sample_jitter_us` | int64 | `us` | auxiliaryInformation | Sample jitter |
 | `event_time_utc_us` | int64 | `us` | coordinate | Time |
-| `clock_status` | int32 | `{code}` | qualityInformation | Clock status |
-| `sen6x_status` | int32 | `{code}` | qualityInformation | Environmental sensor status |
-| `sen6x_device_status` | int64 | `{bitmask}` | qualityInformation | Environmental sensor status flags |
-| `pm1_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | PM1 mass concentration |
-| `pm25_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | PM2.5 fine particles |
-| `pm4_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | PM4 |
-| `pm10_mass_ug_m3` | float | `ug/m3` | physicalMeasurement | PM10 |
+| `boot_id` | int64 | `1` | referenceInformation | Boot identifier |
+| `sequence` | int32 | `{count}` | referenceInformation | Sample sequence number |
+| `time_source` | uint8 | `{code}` | qualityInformation | Time source |
+| `h3_cell_id` | int64 | `{h3_index}` | referenceInformation | H3 cell |
+| `location_source` | uint8 | `{code}` | qualityInformation | Location source |
+| `geometry` | geometry |  | coordinate | Cell centre point |
+| `sensor_status` | uint8 | `{code}` | qualityInformation | Particle sensor status |
+| `pm1_ug_m3` | float | `ug/m3` | physicalMeasurement | PM1 mass concentration |
+| `pm25_ug_m3` | float | `ug/m3` | physicalMeasurement | PM2.5 fine particles |
+| `pm10_ug_m3` | float | `ug/m3` | physicalMeasurement | PM10 |
+| `sensor_flags` | int32 | `{bitmask}` | qualityInformation | Particle sensor status flags |
+| `pm4_ug_m3` | float | `ug/m3` | physicalMeasurement | PM4 |
 | `ambient_temperature_c` | float | `Cel` | physicalMeasurement | Air temperature |
 | `relative_humidity_percent` | float | `%` | physicalMeasurement | Relative humidity |
 | `co2_ppm` | int32 | `[ppm]` | physicalMeasurement | CO₂ |
-| `heap_free_bytes` | int64 | `By` | auxiliaryInformation | Free heap memory |
-| `heap_min_free_bytes` | int64 | `By` | auxiliaryInformation | Lowest free heap memory |
-| `psram_free_bytes` | int64 | `By` | auxiliaryInformation | Free PSRAM |
-| `sd_total_bytes` | int64 | `By` | auxiliaryInformation | Storage capacity |
-| `sd_used_bytes` | int64 | `By` | auxiliaryInformation | Storage used |
-| `rows_dropped` | int64 | `{count}` | auxiliaryInformation | Dropped rows |
-| `sample_deadlines_missed` | int64 | `{count}` | auxiliaryInformation | Missed sample deadlines |
-| `storage_errors` | int64 | `{count}` | auxiliaryInformation | Storage errors |
-| `files_finalized` | int64 | `{count}` | auxiliaryInformation | Finalized files |
-| `last_write_us` | int64 | `us` | auxiliaryInformation | Last storage write |
-| `last_sync_us` | int64 | `us` | auxiliaryInformation | Last storage sync |
-| `queue_high_water` | int32 | `{count}` | auxiliaryInformation | Queue high water mark |
-| `clock_epoch` | int32 | `{count}` | referenceInformation | Clock epoch |
-| `collection_completed_mono_us` | int64 | `us` | referenceInformation | Collection end since boot |
-| `clock_anchor_mono_us` | int64 | `us` | referenceInformation | Clock anchor since boot |
-| `clock_anchor_utc_us` | int64 | `us` | referenceInformation | Clock anchor UTC time |
-| `h3_cell_id` | int64 | `{h3_index}` | referenceInformation | H3 cell |
-| `h3_resolution` | int32 | `1` | referenceInformation | H3 resolution |
-| `location_source` | uint8 | `{code}` | qualityInformation | Location source |
-| `geometry` | geometry |  | coordinate | Cell centre point |
 
 ## Reading
 
@@ -82,9 +59,9 @@ Credit Ridge air sensor owner when you use the data.
 
 - Producer Ridge air sensor owner. Host Ridge Valley Air Network, <data@ridge-air.example.org>.
 - Measured by the board the
-  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/9f6c16ed7f11bd8dd5f4c52bf229dacfa18f17f8/docs/shared/templates/elecrow-crowpanel-epaper-42/c0d0e077186369e6bb68ec598748a538f3d781012cb101ff1d73423ebdd19243.json)
+  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/2c290185a4db613935b36ff46ba6869b48ce45d7/docs/shared/templates/elecrow-crowpanel-epaper-42/4d346d345f8035bdf6e51f88e28e182223ef916e125bb33f7febc8e03907ed12.json)
   describes.
 - Columns from the
-  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b2a0f91d110de89c232c42f19e19905762a74b07/firmware/esp-idf-crowpanel-epaper/logger/telemetry_fields.inc).
+  [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b7ca67c2cd2f7f5dbec6a555b2b57a4c736af4df/firmware/esp-idf-crowpanel-epaper/logger/telemetry_fields.inc).
 - The board wrote this README, the [Collection](./collection.json) and every File Item.
 - Locations are H3 resolution 8 cells, never the device position.
