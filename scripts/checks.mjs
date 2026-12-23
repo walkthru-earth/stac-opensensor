@@ -190,20 +190,9 @@ export const columnHistoryErrors = (doc, before) => {
   return errors;
 };
 
-// The four templates of before OD-2026-12-22-2, by firmware.dict. They have boot_id_hi and their own ids. They pass until
-// the firmware build replaces them, then this list goes. Never add a digest.
-const OLD_TEMPLATES = new Set([
-  '336d7e6c887e32ec5f6c8daf707883a3da584868dae01a9ce310f8745fe50309',
-  'b872d333e2f680b18069dcb0c308d5595f62bf7146a4c7739317551f6ed0e5d8',
-  'c0d0e077186369e6bb68ec598748a538f3d781012cb101ff1d73423ebdd19243',
-  'ebe7a1c200fb2e94d94df6dd6bb1bde8a6633fa6efe34b48e2d833de8bb727db',
-]);
-export const isOldTemplate = (doc) => OLD_TEMPLATES.has(doc.firmware?.dict);
-
 // The columns of a template against the column registry.
 export const templateColumnErrors = (doc, columnRegistry) => {
   const columns = columnsOf(doc);
-  if (isOldTemplate(doc)) return [];
   const errors = COMMON_COLUMNS.filter((name) => !columns.some((c) => c.name === name))
     .map((name) => `no column ${name}, a column of every board`);
   for (const column of columns) {

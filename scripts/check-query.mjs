@@ -63,7 +63,7 @@ for (const [property, entries] of expected) {
 // The point of the example, one property under several column names in one result.
 const pm25 = await query(SQL);
 const names = new Set(pm25.map((r) => r.column_name));
-if (!SQL.includes(PM25) || [...names].sort().join() !== 'pm25_atmospheric_ug_m3,pm25_mass_ug_m3,sps30_pm25_mass_ug_m3') {
+if (!SQL.includes(PM25) || [...names].sort().join() !== 'pm25_ug_m3,sen6x_pm25_ug_m3,sps30_pm25_ug_m3') {
   errors.push(`the PM2.5 example gives the columns ${[...names]}`);
 }
 // Three sensors of one board measure PM2.5. Each has its own row, told apart by procedure, with a mean of its own.

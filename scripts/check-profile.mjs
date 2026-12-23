@@ -64,9 +64,8 @@ const registryErrors = (doc) => shared.registryErrors(doc, registry);
 
 // 1. Templates
 const checkTemplate = (doc) => shared.checkTemplate(doc, { registry, scaleRegistry, columnRegistry });
-// A template has exactly the columns of its board, except the old ones checks.mjs lists.
+// A template has exactly the columns of its board.
 const boardColumnErrors = (doc, board) => {
-  if (shared.isOldTemplate(doc)) return [];
   const names = columnsOf(doc).map((c) => c.name);
   const want = columnRegistry.boards[board] ?? [];
   return [...want.filter((n) => !names.includes(n)).map((n) => `${board} has no column ${n}`),
@@ -245,7 +244,6 @@ const rebuildItem = (file, doc, fixture) => {
 };
 
 // Location columns of the rows. A row with no location has null in all of them, and a located row is resolution 8.
-// Rows of a template before OD-2026-12-22-2 also have h3_resolution, which then agrees with the cell.
 // A row column boot_id is the first 64 bits of the footer firmware.boot_id.
 const checkRows = (fixture) => {
   const errors = [];
@@ -256,11 +254,11 @@ const checkRows = (fixture) => {
       errors.push(`row ${i} boot_id is not the first 64 bits of firmware.boot_id`);
     }
     const cell = rows.h3_cell_id?.[i] ?? null;
-    const set = [cell, rows.location_source?.[i] ?? null, ...(rows.h3_resolution ? [rows.h3_resolution[i] ?? null] : [])];
+    const set = [cell, rows.location_source?.[i] ?? null];
     if (set.every((v) => v === null)) return;
     if (set.some((v) => v === null)) errors.push(`row ${i} has a partial location`);
-    else if (!isValidCell(cell) || getResolution(cell) !== RESOLUTION || (rows.h3_resolution && rows.h3_resolution[i] !== RESOLUTION)) {
-      errors.push(`row ${i} cell is not resolution ${RESOLUTION} or does not match h3_resolution`);
+    else if (!isValidCell(cell) || getResolution(cell) !== RESOLUTION) {
+      errors.push(`row ${i} cell is not resolution ${RESOLUTION}`);
     } else if (![1, 2, 3].includes(rows.location_source[i])) {
       errors.push(`row ${i} location_source ${rows.location_source[i]} is not 1, 2 or 3`);
     }
@@ -543,10 +541,6 @@ const brokenRebuilds = {
   'Table and File swapped in stac_extensions': (doc) => {
     [doc.stac_extensions[0], doc.stac_extensions[1]] = [doc.stac_extensions[1], doc.stac_extensions[0]];
   },
-  'a float minimum written as its float32 decimal': (doc) => {
-    const column = doc.assets.data['table:columns'].find((c) => c.type === 'float');
-    column.statistics.minimum = Number(Math.fround(column.statistics.minimum).toPrecision(7));
-  },
   'a whole second end_datetime': (doc) => {
     doc.properties.end_datetime = doc.properties.end_datetime.replace(/\.[0-9]+Z$/, 'Z');
   },
@@ -564,6 +558,14 @@ const brokenRebuilds = {
   const shifted = structuredClone(item);
   shifted.geometry.coordinates[0][0][0] += TOLERANCE / 10;
   report(file, rebuildItem(file, shifted, fixture).map((e) => `a geometry within ${TOLERANCE} fails, ${e}`));
+}
+// A fixed CoreS3 has only whole numbers in its Item, which a float32 holds, so this one takes the moving Thing.
+{
+  const [file, item, fixture] = itemOf('moving');
+  const doc = structuredClone(item);
+  const column = doc.assets.data['table:columns'].find((c) => c.type === 'float' && !Number.isInteger(c.statistics.minimum));
+  column.statistics.minimum = Number(Math.fround(column.statistics.minimum).toPrecision(7));
+  mustFail(file, 'an Item with a float minimum written as its float32 decimal', rebuildItem(file, doc, fixture), 'not the canonical Item');
 }
 
 // Files that get no Item.
@@ -843,18 +845,13 @@ for (const name of footerFiles) {
   partial.rows.location_source[0] = 2;
   mustFail(fixture.path, 'a row with a partial location', checkRows(partial));
 
-  // Rows of the new columns, with one boot_id and no h3_resolution.
-  const lean = structuredClone(fixture);
-  lean.rows.boot_id ??= lean.rows.boot_id_hi;
-  for (const name of ['boot_id_hi', 'boot_id_lo', 'h3_resolution']) delete lean.rows[name];
-  report(fixture.path, checkRows(lean).map((e) => `rows of the new columns fail, ${e}`));
-  const otherBoot = structuredClone(lean);
+  const otherBoot = structuredClone(fixture);
   otherBoot.rows.boot_id[0] = '5';
   mustFail(fixture.path, 'a row boot_id of another boot', checkRows(otherBoot), 'first 64 bits');
-  const coarse = structuredClone(lean);
+  const coarse = structuredClone(fixture);
   const located = coarse.rows.h3_cell_id.findIndex(isLocated);
   coarse.rows.h3_cell_id[located] = cellToParent(coarse.rows.h3_cell_id[located], 7);
-  mustFail(fixture.path, 'a resolution 7 row with no h3_resolution', checkRows(coarse), `not resolution ${RESOLUTION}`);
+  mustFail(fixture.path, 'a resolution 7 row', checkRows(coarse), `not resolution ${RESOLUTION}`);
 }
 
 // The column registry, and a template of the new columns built from it.
@@ -971,10 +968,10 @@ const hinted = (() => {
   const entry = [...templates.values()].find((t) => t.board === 'elecrow-crowpanel-epaper-42');
   const doc = structuredClone(entry.doc);
   const column = (name) => columnsOf(doc).find((c) => c.name === name);
-  doc['opensensor:primary'] = 'pm25_mass_ug_m3';
+  doc['opensensor:primary'] = 'pm25_ug_m3';
   // The template copy already names its scales, such as who-2021-pm10, so keep them.
   doc['opensensor:scales'] = { ...doc['opensensor:scales'], 'who-2021-pm25': scaleRegistry.scales['who-2021-pm25'] };
-  Object.assign(column('pm25_mass_ug_m3'), {
+  Object.assign(column('pm25_ug_m3'), {
     title: 'PM2.5',
     description: 'Fine particles from the SEN63C.',
     'opensensor:title_i18n': { ar: 'الجسيمات الدقيقة PM2.5' },
@@ -983,8 +980,8 @@ const hinted = (() => {
     'opensensor:group': 'particulate',
     'opensensor:scale': 'who-2021-pm25',
   });
-  column('sen6x_device_status')['classification:bitfields'] = SEN6X_STATUS_BITS;
-  Object.assign(column('sen6x_status')['classification:classes'].find((c) => c.name === 'warming'), {
+  column('sensor_flags')['classification:bitfields'] = SEN6X_STATUS_BITS;
+  Object.assign(column('sensor_status')['classification:classes'].find((c) => c.name === 'warming'), {
     title: 'Warming up',
     'opensensor:title_i18n': { ar: 'قيد التسخين' },
     'opensensor:description_i18n': { en: 'The sensor is still settling.' },
@@ -1007,7 +1004,7 @@ report(hinted.file, checkTemplate(hinted.doc).map((e) => `the template with ever
 }
 const brokenTemplates = {
   'a primary that is not a column': (doc) => {
-    doc['opensensor:primary'] = 'pm3_mass_ug_m3';
+    doc['opensensor:primary'] = 'pm3_ug_m3';
   },
   'a property the registry does not have': (doc) => {
     columnsOf(doc)[0]['opensensor:property'] = 'urn:walkthru-earth:property:unknown';
@@ -1032,22 +1029,22 @@ const brokenTemplates = {
     doc['opensensor:scales']['who-2021-pm25'] = { ...doc['opensensor:scales']['who-2021-pm25'], period: 'P1Y' };
   },
   'decimals of -1': (doc) => {
-    columnsOf(doc).find((c) => c.name === 'pm25_mass_ug_m3')['opensensor:decimals'] = -1;
+    columnsOf(doc).find((c) => c.name === 'pm25_ug_m3')['opensensor:decimals'] = -1;
   },
   'a group outside the vocabulary': (doc) => {
-    columnsOf(doc).find((c) => c.name === 'pm25_mass_ug_m3')['opensensor:group'] = 'weather';
+    columnsOf(doc).find((c) => c.name === 'pm25_ug_m3')['opensensor:group'] = 'weather';
   },
   'an upper case language code': (doc) => {
-    columnsOf(doc).find((c) => c.name === 'pm25_mass_ug_m3')['opensensor:title_i18n'] = { EN: 'PM2.5' };
+    columnsOf(doc).find((c) => c.name === 'pm25_ug_m3')['opensensor:title_i18n'] = { EN: 'PM2.5' };
   },
   'bit fields on a column that is not {bitmask}': (doc) => {
-    columnsOf(doc).find((c) => c.name === 'sen6x_status')['classification:bitfields'] = SEN6X_STATUS_BITS;
+    columnsOf(doc).find((c) => c.name === 'sensor_status')['classification:bitfields'] = SEN6X_STATUS_BITS;
   },
   'an upper case language code on a class': (doc) => {
-    columnsOf(doc).find((c) => c.name === 'sen6x_status')['classification:classes'][1]['opensensor:title_i18n'] = { AR: 'x' };
+    columnsOf(doc).find((c) => c.name === 'sensor_status')['classification:classes'][1]['opensensor:title_i18n'] = { AR: 'x' };
   },
   'an empty translation on a bit field': (doc) => {
-    columnsOf(doc).find((c) => c.name === 'sen6x_device_status')['classification:bitfields'][0]['opensensor:title_i18n'] = {};
+    columnsOf(doc).find((c) => c.name === 'sensor_flags')['classification:bitfields'][0]['opensensor:title_i18n'] = {};
   },
   'a setup step the app owns': (doc) => {
     doc.firmware.setup.unshift({ id: 'pair', req: true });
@@ -1176,12 +1173,12 @@ for (const [what, [expect, mutate]] of Object.entries(brokenSteps)) {
 {
   // An inherited member of the scales map is not a scale the template holds.
   const doc = structuredClone(hinted.doc);
-  columnsOf(doc).find((c) => c.name === 'pm25_mass_ug_m3')['opensensor:scale'] = 'constructor';
+  columnsOf(doc).find((c) => c.name === 'pm25_ug_m3')['opensensor:scale'] = 'constructor';
   mustFail(hinted.file, 'a template with a column scale named constructor', checkTemplate(doc), 'missing scale constructor');
 }
 for (const [file, collection] of collections.values()) {
   const primary = structuredClone(collection);
-  primary['opensensor:primary'] = 'pm3_mass_ug_m3';
+  primary['opensensor:primary'] = 'pm3_ug_m3';
   mustFail(file, 'a Collection whose primary is not a column', checkCollection(file, primary), 'opensensor:primary');
 }
 const brokenRegistries = {
@@ -1788,7 +1785,7 @@ for (const [file, doc] of [[catalogFile, catalog], ...timeCatalogs]) {
   const brokenMarkdown = [
     ['collectionReadme', 'a README with no Provenance section', readme.replace('## Provenance', '## Source'), 'Provenance'],
     ['collectionReadme', 'a README with no License section', readme.replace('## License', '## Terms'), 'License'],
-    ['collectionReadme', 'a README that leaves out a column', readme.replace('`pms_status`', '`pms`'), 'pms_status'],
+    ['collectionReadme', 'a README that leaves out a column', readme.replace('`sensor_status`', '`sensor`'), 'sensor_status'],
     ['collectionReadme', 'a README with the title of another Thing', readme.replace(/^# .*/, '# Cairo bike sensor'), 'title'],
     ['collectionReadme', 'a README with sections out of order',
       readme.replace('## Data', '## Swap').replace('## Columns', '## Data').replace('## Swap', '## Columns'), 'section'],
