@@ -243,6 +243,19 @@ export const SOURCE_COOP = { platform: 'https://data.source.coop', region: 'us-w
 const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const ENDPOINT = /^https?:\/\/(\{bucket\}\.)?[a-z0-9.-]+(:[0-9]{1,5})?$/;
+// The address people read a generic store at when the board uploads to another one, such as a gateway. The host is a DNS
+// name of two or more labels and the last one starts with a letter, so it is never an IP address. Always path style.
+const LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+const PUBLIC_ENDPOINT = new RegExp(`^https://(?:${LABEL}\\.)+(?=[a-z])${LABEL}(?::([1-9][0-9]{0,4}))?$`);
+const PUBLIC_ENDPOINT_MAX = 96;
+const isPublicEndpoint = (value) => {
+  if (typeof value !== 'string' || value.length > PUBLIC_ENDPOINT_MAX) return false;
+  const match = PUBLIC_ENDPOINT.exec(value);
+  // 443 is the default, so writing it would give two forms of one address.
+  return match !== null && (match[1] === undefined || (match[1] !== '443' && Number(match[1]) <= 65535));
+};
+const sourceCoopScheme = (bucket) => ({ type: 'custom-s3', platform: SOURCE_COOP.platform, bucket,
+  region: SOURCE_COOP.region, title: 'Source Cooperative' });
 export const targetOf = (target, thing) => {
   if (!target || typeof target !== 'object') return { error: 'no upload target' };
   const prefix = target.prefix ?? '';
@@ -252,6 +265,12 @@ export const targetOf = (target, thing) => {
   const path = [prefix, `thing=${thing}`].filter((p) => p !== '').join('/');
   const tail = `${path}/year=*/month=*/day=*/*.parquet`;
   const { kind, flavor } = target;
+  if (target.public_endpoint !== undefined) {
+    if (kind !== 's3' || flavor !== 'generic') return { error: 'public_endpoint belongs to a generic S3 target only' };
+    if (!isPublicEndpoint(target.public_endpoint)) {
+      return { error: `public_endpoint is not https with a DNS name, an optional port and nothing after it, in ${PUBLIC_ENDPOINT_MAX} bytes` };
+    }
+  }
   if (kind === 's3' && flavor === 'aws') {
     if (!BUCKET.test(target.bucket ?? '') || !/^[a-z0-9-]+$/.test(target.region ?? '')) {
       return { error: 'an aws target needs a bucket and a region' };
@@ -266,9 +285,13 @@ export const targetOf = (target, thing) => {
     if (!BUCKET.test(target.bucket ?? '') || !ENDPOINT.test(target.endpoint ?? '')) {
       return { error: 'a generic S3 target needs a bucket and an http or https endpoint with no path' };
     }
+    // The scheme says where people read, and the region of Source Cooperative is known whatever region the upload signs for.
+    if (target.public_endpoint === SOURCE_COOP.platform) {
+      return { glob: `s3://${target.bucket}/${tail}`, schemes: { upload: sourceCoopScheme(target.bucket) } };
+    }
     return {
       glob: `s3://${target.bucket}/${tail}`,
-      schemes: { upload: { type: 'custom-s3', platform: target.endpoint, bucket: target.bucket,
+      schemes: { upload: { type: 'custom-s3', platform: target.public_endpoint ?? target.endpoint, bucket: target.bucket,
         ...(target.region ? { region: target.region } : {}), title: 'S3 compatible object storage' } },
     };
   }
@@ -287,8 +310,7 @@ export const targetOf = (target, thing) => {
     const where = `${target.product}/${path}`;
     return {
       glob: `s3://${target.account}/${where}/year=*/month=*/day=*/*.parquet`,
-      schemes: { upload: { type: 'custom-s3', platform: SOURCE_COOP.platform, bucket: target.account,
-        region: SOURCE_COOP.region, title: 'Source Cooperative' } },
+      schemes: { upload: sourceCoopScheme(target.account) },
     };
   }
   if (kind === 'azure_sas') {

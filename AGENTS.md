@@ -21,6 +21,7 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [templates/](templates) | Example copies of the four real board templates, `templates/<board>/<firmware.dict>.json` |
 | [footers/](footers) | The `opensensor` Parquet footer and the GeoParquet `geo` key of each example file |
 | [fixtures/](fixtures) | Rows of each example file, each Thing's `owner.json` with its upload target and `host.json`, the input of the rebuild. The row values are synthetic, not measurements |
+| [fixtures/upload-targets.json](fixtures/upload-targets.json) | Upload targets with the glob, scheme and https folder they give, and targets that must be refused, for firmware and mobile tests |
 | [scripts/canonical.mjs](scripts/canonical.mjs) | Reference builder for the canonical File Item and Thing Collection |
 | [scripts/portolan.mjs](scripts/portolan.mjs) | Reference README.md and AGENTS.md renderers, their section checks and the catalog host builders |
 | [scripts/catalog-host.mjs](scripts/catalog-host.mjs) | `npm run catalog`, the catalog host job for a folder or an S3 store, see [docs/catalog-host.md](docs/catalog-host.md) |
@@ -100,6 +101,7 @@ See [PROFILE.md](PROFILE.md#writers).
   `json-schema/profile.json` holds it again for the `id` and the data `href`, so change them together.
   The `year=/month=/day=` partition is the window's UTC date.
 - The File Item data `href` is relative, `./<file>.parquet`. Item links are relative too and `datetime` is `null`.
+- `storage:schemes` says where people read. A generic target with `public_endpoint` never publishes its upload `endpoint`.
 - A File Item has one form. Its `parent` is `../catalog.json` and its data asset has a `title` and a `description`.
 - A fixed Item lists Grid and sets `grid:code`. A moving Item leaves Grid out and its geometry is the union of its cells.
 - Template bytes are minified with no final newline and are never reformatted, so their SHA-256 stays stable.

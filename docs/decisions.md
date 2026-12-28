@@ -1,11 +1,12 @@
 # Decisions
 
 This file is the decision register for the OpenSensor spec.
-It lists what was decided, what was replaced and what is still open, as of 2026-12-22.
+It lists what was decided, what was replaced and what is still open, as of 2026-12-28.
 New decisions go at the top of the first table.
 
 These sources feed it.
 
+- The proposal of 2026-12-28, id `OD-2026-12-28-1`, which waits for the owner.
 - The owner decisions of 2026-12-22, ids `OD-2026-12-22-1` and `OD-2026-12-22-2`.
 - The owner decisions of 2026-12-17, ids `OD-2026-12-17-1` and `OD-2026-12-17-2`.
 - The owner decisions of 2026-11-17, id `OD-2026-11-17-1`.
@@ -26,6 +27,12 @@ Status words mean the following.
 | superseded | Replaced by the row named in the note. |
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
+
+## Proposal of 2026-12-28
+
+| Id | Decision | Status |
+| --- | --- | --- |
+| OD-2026-12-28-1 | A generic S3 target MAY give `public_endpoint`, the https address people read at. The owner wants one shared Source Cooperative product for the Things of all people, and a board of a hosted Thing would upload to a gateway that speaks S3. Without the field the documents name the gateway. With it they name the public store and never the gateway. The name says whose address it is and sits beside `endpoint`. A second target kind for a gateway was not taken, since a board already uploads to a generic store. A public `region` was not taken, since one region can serve both and the region of Source Cooperative is known. With `https://data.source.coop` the documents equal those of a `sourcecoop` target for the same place. A hosted Thing with no page of its own links the registry, `https://registry.opensensor.space/#<uuid>`, as its source. A page for each Thing was not taken, since the registry page lists every Thing and needs only the UUID as the `id` of each row. It has none yet, so today the address opens the top of the page. Direct writes to a public store depart from H8. That is a decision of its own for the owner, and this row does not make it. See [Public endpoint](../PROFILE.md#public-endpoint) and [Providers and mirrors](../PROFILE.md#providers-and-mirrors). | open, needs firmware, app and registry changes |
 
 ## Owner decisions of 2026-12-22
 
@@ -160,6 +167,8 @@ These rows were rebuilt from issues and decision records, not from the bridge. T
 
 | Question | Source | Owner |
 | --- | --- | --- |
+| Does a generic target get `public_endpoint`, and does a hosted Thing link the registry as its source | OD-2026-12-28-1 | owner |
+| May a board of a hosted Thing write to a public store through a gateway, in place of a private intake | H8, firmware issue #336 | owner |
 | The phone as a template owner, with an optional `firmware` block in the template | stac issue #5 | spec |
 | Where calibration offsets and `calibration_id` values live | stac issue #2 | spec |
 | Derived aggregates and Discover products, their ids, layout and STAC | stac issue #6, DR0002 | owner, then spec |

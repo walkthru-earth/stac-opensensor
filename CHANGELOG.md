@@ -12,6 +12,12 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Added
 
+- `public_endpoint` on a generic S3 upload target, the https address people read at when the board uploads to another one,
+  such as a gateway. It is the `platform` of `storage:schemes` and of every read address in README.md and AGENTS.md.
+  With `https://data.source.coop` the documents equal those of a `sourcecoop` target. Without it nothing changes.
+  Proposed in OD-2026-12-28-1. `fixtures/upload-targets.json` holds accepted and refused targets for firmware and app tests
+- The profile schema refuses a `custom-s3` `platform` with a user, a query or a fragment, not only one with a path
+- PROFILE.md says what the `via` link of a hosted Thing with no page of its own is, `https://registry.opensensor.space/#<uuid>`
 - One shared column list for every board, `registry/columns.json`, OD-2026-12-22-2. It gives each column name its one type,
   unit, property and Parquet `field_id`, and lists the columns of each board, 38 on CoreS3, 16 on the two e-paper boards and
   50 on the Waveshare V2. `check-profile` and `npm run validate` hold every template to it. The bundled templates,

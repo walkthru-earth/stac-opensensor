@@ -332,7 +332,23 @@
             "required": [
               "type",
               "platform"
-            ]
+            ],
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "custom-s3"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "platform": {
+                  "description": "The address people read the store at, with no path, user, query or fragment.",
+                  "type": "string",
+                  "pattern": "^https?://(\\{bucket\\}\\.)?[a-z0-9.-]+(:[0-9]{1,5})?$"
+                }
+              }
+            }
           }
         }
       },

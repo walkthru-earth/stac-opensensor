@@ -26,7 +26,7 @@ import {
 } from 'h3-js';
 import {
   RESOLUTION, TOLERANCE, EXT, bboxOf, geometryOf, buildItem, buildCollection, differences, windowOf, partitionOf, hhmmOf,
-  earliest, isLocated, microsOf, latestFile, fileNameOf,
+  earliest, isLocated, microsOf, latestFile, fileNameOf, targetOf,
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
 import {
@@ -1636,6 +1636,40 @@ for (const [what, [target, prefix, type]] of Object.entries(targets)) {
   mustFail(osuFile, 'a gs Collection that lists the Storage extension with no storage:schemes', shared.portolanErrors(doc),
     'Storage extension');
 }
+// The golden upload targets, which the firmware and the app load too. An accepted one gives exactly its glob, its scheme
+// and its https folder. A refused one gives no Collection.
+const goldenTargets = read('fixtures/upload-targets.json');
+const documentsOf = (target) => {
+  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target } });
+  return doc && [JSON.stringify(doc), renderCollectionReadme(doc), renderCollectionAgents(doc)];
+};
+for (const { name, target, partition_glob: glob, storage_schemes: schemes, https } of goldenTargets.accepted) {
+  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target } });
+  const got = targetOf(target, goldenTargets.thing);
+  const errors = got.error ? [got.error] : differences({ glob, schemes }, got);
+  if (!doc) {
+    errors.push('it gives no Collection');
+  } else {
+    errors.push(...schemaErrors(profile, doc), ...shared.portolanErrors(doc));
+    if (accessOf(doc)?.https !== https) errors.push(`the https folder is ${accessOf(doc)?.https}, not ${https}`);
+    // Readers never see where the board uploads to.
+    const upload = target.public_endpoint && target.endpoint.replace(/^https?:\/\/(\{bucket\}\.)?/, '');
+    if (upload && documentsOf(target).some((text) => text.includes(upload))) errors.push(`a document names the upload endpoint ${upload}`);
+  }
+  report('fixtures/upload-targets.json', errors.map((e) => `${name}, ${e}`));
+}
+{
+  // A gateway in front of Source Cooperative gives the same bytes as a sourcecoop target for the same place.
+  const same = goldenTargets.accepted.filter(({ https }) => https.startsWith('https://data.source.coop/'));
+  const texts = new Set(same.map(({ target }) => JSON.stringify(documentsOf(target))));
+  if (same.length !== 3 || texts.size !== 1) {
+    report('fixtures/upload-targets.json', [`${same.length} targets at Source Cooperative give ${texts.size} forms of the documents, not one`]);
+  }
+}
+for (const { name, target } of goldenTargets.refused) {
+  mustFail('fixtures/upload-targets.json', `an upload target with ${name}`, [targetOf(target, goldenTargets.thing).error ?? ''], 'endpoint');
+}
+
 const brokenOwners = {
   'an ftp target': (o) => { o.target = { kind: 'ftp', bucket: 'sensors' }; },
   'a generic endpoint with a path': (o) => { o.target = { kind: 's3', flavor: 'generic', bucket: 'b1', endpoint: 'https://s3.example.com/x' }; },
@@ -1719,6 +1753,11 @@ for (const [file, collection] of collections.values()) {
       : { 'a custom-s3 platform with a path': (doc) => {
         Object.assign(Object.values(doc['storage:schemes'])[0], { type: 'custom-s3', platform: 'https://s3.example.com/bucket' });
       } }),
+    ...Object.fromEntries(Object.entries({
+      user: 'https://user@s3.example.com', query: 'https://s3.example.com?x=1', fragment: 'https://s3.example.com#x',
+    }).map(([part, platform]) => [`a custom-s3 platform with a ${part}`, (doc) => {
+      doc['storage:schemes'].other = { type: 'custom-s3', platform, bucket: 'another-bucket' };
+    }])),
   };
   for (const [what, mutate] of Object.entries(cases)) {
     const doc = structuredClone(collection);
@@ -1858,4 +1897,4 @@ if (failures > 0) {
 }
 console.log(`Profile OK. ${templates.size} templates, ${collections.size} Collections, ${items.length} Items `
   + `rebuilt from rows, ${footerFiles.length} footers with geo keys, ${built.size} Portolan files rebuilt, `
-  + `${Object.keys(targets).length} upload targets, ${rejected} broken cases rejected`);
+  + `${Object.keys(targets).length + goldenTargets.accepted.length} upload targets, ${rejected} broken cases rejected`);

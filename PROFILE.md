@@ -185,7 +185,7 @@ Partition values are written zero padded, `year=2026/month=09/day=05`, so paths 
 They are read as `int32`. A reader that infers types sees `09` as text, so it MUST cast the keys.
 The glob uses a listable scheme, `s3`, `gs` or `az`, because a glob needs listing, which plain HTTPS does not give.
 The scheme, bucket and prefix come from the owner's upload target, see [Upload targets](#upload-targets).
-A store that is not Amazon S3 names its endpoint in `storage:schemes`, so a reader knows where `s3://<bucket>` lives.
+A store that is not Amazon S3 names the endpoint people read it at in `storage:schemes`, so a reader knows where `s3://<bucket>` lives.
 `partition:file_count` is left out, because new files keep landing.
 `thing` is not a key of one Thing, since it is fixed for the whole Collection.
 A query across Things globs `thing=*/year=*/month=*/day=*/*.parquet` from the catalog root.
@@ -445,6 +445,7 @@ The v0.4.0 draft has the same rules and no published schema yet, so this profile
 | `partition:glob` is an absolute `s3`, `gs` or `az` URL, never a relative path or an https URL | MUST |
 | An `s3` glob has an `aws-s3` or `custom-s3` scheme whose `bucket` is the glob bucket, an `az` glob an `ms-azure` scheme whose `container` is the glob container | MUST |
 | The Storage extension v2.0.0 is listed exactly when `storage:schemes` is set | MUST |
+| The `platform` of a `custom-s3` scheme is `http` or `https` with a host and an optional port, and no path, user, query or fragment | MUST |
 | Every File Item is linked by an `item` link of its month Catalog, and every `item` link names a File Item in the store | MUST |
 
 ### Upload targets
@@ -455,7 +456,7 @@ Access keys, session tokens, source.coop keys and SAS tokens stay on the device 
 | `kind` | `flavor` | Owner fields | `partition:glob` starts | `storage:schemes.upload` |
 | --- | --- | --- | --- | --- |
 | `s3` | `aws` | `bucket`, `region`, `prefix` | `s3://<bucket>/<prefix>/` | `type` `aws-s3`, `platform` `https://{bucket}.s3.{region}.amazonaws.com`, `bucket`, `region`, `title` `Amazon S3` |
-| `s3` | `generic` | `bucket`, `endpoint`, `region` when the store needs one, `prefix` | `s3://<bucket>/<prefix>/` | `type` `custom-s3`, `platform` the endpoint, `bucket`, `region` when given, `title` `S3 compatible object storage` |
+| `s3` | `generic` | `bucket`, `endpoint`, `public_endpoint` when people read at another address, `region` when the store needs one, `prefix` | `s3://<bucket>/<prefix>/` | `type` `custom-s3`, `platform` the `public_endpoint`, else the `endpoint`, `bucket`, `region` when given, `title` `S3 compatible object storage`. With the `public_endpoint` `https://data.source.coop` it is the scheme of `sourcecoop` |
 | `s3` | `gcs` | `bucket`, `prefix` | `gs://<bucket>/<prefix>/` | None, and the Storage extension is left out |
 | `sourcecoop` | | `account`, `product`, `prefix` | `s3://<account>/<product>/<prefix>/` | `type` `custom-s3`, `platform` `https://data.source.coop`, `bucket` the account, `region` `us-west-2`, `title` `Source Cooperative` |
 | `azure_sas` | | `account`, `container`, `prefix` | `az://<container>/<prefix>/` | `type` `ms-azure`, `platform` `https://{account}.blob.core.windows.net`, `account`, `container`, `title` `Azure Blob Storage` |
@@ -472,6 +473,33 @@ starting and ending with a letter or digit. Google Cloud Storage also allows und
 A store in virtual host style, an `endpoint` starting `{bucket}.`, is read in DuckDB with that endpoint less `{bucket}.`
 and `URL_STYLE 'vhost'`, since DuckDB puts the bucket in front itself.
 A target the board cannot map gives no Collection, and the board reports it at setup.
+
+#### Public endpoint
+
+A board can upload to one address while people read the same objects at another, for example through a gateway that speaks S3.
+Then a generic target gives `public_endpoint`, the address people read at. It is optional, and with no `public_endpoint`
+nothing changes.
+
+- **Use.** It is the `platform` of `storage:schemes`, so every read address in the Collection, README.md and AGENTS.md comes
+  from it. The upload `endpoint` appears in no published file.
+- **Same place.** The public store MUST serve each object under the same bucket and key, path style, as
+  `<public_endpoint>/<bucket>/<prefix>/thing=<uuid>/`. This holds for an upload in virtual host style too.
+  A public address that leaves out the bucket or changes the prefix cannot be named here.
+- **Form.** `https://`, a host, then an optional port. No path, no slash at the end, no user, query or fragment. At most 96 bytes.
+- **Host.** A DNS name in lower case with two or more labels. A label has 1 to 63 letters, digits and hyphens, with a letter
+  or digit at each end, and the last label starts with a letter. So an IP address and `{bucket}.` are refused.
+- **Port.** 1 to 65535 with no leading zero. 443 is refused, since it is the default and one address has one form.
+- **Other targets.** Only a generic target takes it. Every other target has one fixed address and refuses the field.
+- **Empty.** An empty text is refused. A writer with no value leaves the field out.
+
+There is no public form of `region`. The one `region` signs the upload and is published, so a gateway takes the region of the
+store behind it. Source Cooperative is the one public store this profile knows. With `https://data.source.coop` the scheme
+has the `region` `us-west-2` and the `title` `Source Cooperative`, whatever `region` the upload signs for.
+The first segment of `prefix` is then the product, and the documents equal those of a `sourcecoop` target for the same place,
+byte for byte. The provider with the role `host` does not come from the target and stays what the owner config says.
+
+[fixtures/upload-targets.json](fixtures/upload-targets.json) holds accepted targets with their glob, scheme and https folder,
+and targets that MUST be refused, for the tests of the board and the app.
 
 ### README.md and AGENTS.md
 
@@ -503,6 +531,12 @@ A Thing whose owner also hosts the bucket lists one provider with the roles `pro
 A Thing uploaded to a host such as Walkthru.Earth or a community network is a mirror.
 A mirror MUST link its source with `via`, so the owner config then MUST give `source_url`, an https page about the Thing.
 A board with no `source_url` for a mirror publishes no Collection and reports it at setup.
+
+The `source_url` SHOULD NOT lead to the store that holds the files, such as its product page, since the reader is there already.
+A hosted Thing is a mirror, because its owner produces the data and somebody else hosts it. Its `source_url` is the owner's page
+about the Thing. When there is none, it is the entry of the Thing on the page of the OpenSensor registry,
+`https://registry.opensensor.space/#<uuid>`, with the UUID in lower case. That page is not part of the store.
+The address follows from the UUID, so a board or an app can fill it in, and it opens the page before the Thing is listed there.
 An official Collection has no `via` link. Every Collection carries `updated`, which Portolan asks of a mirror.
 
 ### Catalog host documents
