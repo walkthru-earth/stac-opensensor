@@ -121,6 +121,9 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Changed
 
+- The `host` provider of a Thing whose files are at source.coop is `Source Cooperative`, with the page of the product as its `url`,
+  and no longer Walkthru.Earth, OD-2026-12-28-3. PROFILE.md says what a host is. The owner config, the Collection and the README.md
+  of the CoreS3 example change. No schema and no builder changes
 - A Collection can now be refused for the `platform` of any `custom-s3` scheme. It is `http` or `https`, a host and an optional
   port of 1 to 5 digits, with nothing after it. Before, only the scheme of the glob was checked, and only for a path. A user,
   a query, a fragment or a port that is no number is refused now. A host name holds ASCII letters, digits, dots, hyphens,

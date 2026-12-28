@@ -79,7 +79,7 @@ Credit Osu air sensor owner when you use the data.
 
 ## Provenance
 
-- Producer Osu air sensor owner. Host Walkthru.Earth, <https://walkthru.earth>.
+- Producer Osu air sensor owner. Host Source Cooperative, <https://source.coop/walkthru-earth/opensensor-space>.
 - Measured by the board the
   [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/2c290185a4db613935b36ff46ba6869b48ce45d7/docs/shared/templates/m5stack-cores3/66a8ddb5c75809db24018273705fbe1a53899818fcebce878d7846e235c80fa6.json)
   describes.
