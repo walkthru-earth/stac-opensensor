@@ -15,7 +15,7 @@ export const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const readRepo = (path) => read(new URL(path, repo));
 
-export const base = 'https://walkthru-earth.github.io/stac-opensensor/v0.1.0/';
+export const base = 'https://walkthru-earth.github.io/stac-opensensor/v0.2.0/';
 const ajv = new Ajv({ allErrors: true, strict: false });
 addFormats(ajv);
 for (const name of ['schema', 'profile', 'template', 'footer', 'registry']) {

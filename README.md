@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Title | OpenSensor |
-| Identifier | <https://walkthru-earth.github.io/stac-opensensor/v0.1.0/schema.json> |
+| Identifier | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/schema.json> |
 | Field Name Prefix | opensensor |
 | Scope | Collection, Item |
 | [Maturity Classification](https://github.com/radiantearth/stac-spec/tree/master/extensions/README.md#extension-maturity) | Proposal |
@@ -299,9 +299,12 @@ and `stac-node-validator`.
 
 The extension, profile, template and footer schemas share one version, see [Versioning](PROFILE.md#versioning).
 
-1. Make every `$id`, every `stac_extensions` URL and the footer `version` name the new version.
-   The full list, with the scripts, patterns and test cases that also move, is in [AGENTS.md](AGENTS.md#frozen-release).
-2. Move the changes under `Unreleased` in the [Changelog](CHANGELOG.md) to a dated section for the version.
+1. Run `npm run set-version -- <version>`. It moves every `$id`, every `stac_extensions` URL, the footer `version` and the rest
+   of the list in [scripts/set-version.mjs](scripts/set-version.mjs), then rebuilds the examples and the golden files.
+   A new minor version also needs firmware templates of that version.
+   Take them with `npm run take-templates -- <firmware checkout>`, see [AGENTS.md](AGENTS.md#frozen-release).
+2. Move the changes under `Unreleased` in the [Changelog](CHANGELOG.md) to a section for the version.
+   It says `Not released yet` until the day of the release, then the date.
 3. Run `npm test` and push to `main`.
 4. Create a GitHub release named after the tag, such as `v0.2.0`, with the changelog section as notes.
 5. The `Publish JSON Schema` workflow runs the tests and copies `json-schema/` to `https://walkthru-earth.github.io/stac-opensensor/<tag>/`.

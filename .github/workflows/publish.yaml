@@ -16,6 +16,8 @@ jobs:
         run: |
           npm ci
           npm test
+      - name: Check that the pinned firmware commit serves the board templates
+        run: npm run check-remote
       - name: Serve the registries beside the schemas
         run: cp -R registry json-schema/registry
       - name: deploy JSON Schema for version ${{ env.GITHUB_REF_SLUG }}

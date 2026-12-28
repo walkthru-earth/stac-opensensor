@@ -35,6 +35,7 @@ import {
   polygonsOfItems, renderThumbnail,
 } from './portolan.mjs';
 import { collectionOf as rebuildThing, exampleFiles, thingsOf } from './make-examples.mjs';
+import { versionErrors } from './set-version.mjs';
 
 const { read, sha256, schemaErrors, checkRegistry, columnErrors, columnsOf } = shared;
 const {
@@ -51,6 +52,14 @@ const report = (file, errors) => {
   }
 };
 const warn = (file, message) => console.warn(`warning ${file}: ${message}`);
+
+// The shared version. A document of the minor before or after it is another contract, and a patch is not.
+const { version } = read('package.json');
+const [major, minor] = version.split('.').map(Number);
+const patchVersion = `${major}.${minor}.7`;
+const otherMinors = [minor + 1, ...(minor > 0 ? [minor - 1] : [])].map((m) => `${major}.${m}.0`);
+const atVersion = (extensions, other) => extensions.map((e) => e.replace(shared.base, shared.base.replace(`/v${version}/`, `/v${other}/`)));
+report('package.json', versionErrors(version));
 
 // 0. Registries
 const registry = read('registry/properties.json');
@@ -530,6 +539,16 @@ for (const [mobility, cases] of Object.entries(brokenItems)) {
   }
 }
 
+for (const other of otherMinors) {
+  const [file, item, fixture] = itemOf('fixed');
+  const old = { ...item, stac_extensions: atVersion(item.stac_extensions, other) };
+  mustFail(file, `an Item of version ${other}`, checkItem(file, old, collectionOf(file, item), fixture.footerDoc), 'stac_extensions');
+}
+mustFail('package.json', 'a version that one place does not name', versionErrors(version, (file) => {
+  const text = readFileSync(file, 'utf8');
+  return file === 'PROFILE.md' ? text.replace(`| Version | ${version} |`, '| Version | 9.9.9 |') : text;
+}), 'PROFILE.md');
+
 // HHMM is the window start, not the earliest row. A board that boots at 13:07 still writes data_1300.
 {
   const [file, item, fixture] = itemOf('fixed');
@@ -757,6 +776,10 @@ for (const [file, collection] of collections.values()) {
     mutate(doc);
     mustFail(file, `a Collection with ${what}`, checkCollection(file, doc));
   }
+  for (const other of otherMinors) {
+    const old = { ...collection, stac_extensions: atVersion(collection.stac_extensions, other) };
+    mustFail(file, `a Collection of version ${other}`, checkCollection(file, old), 'stac_extensions');
+  }
   const shrunk = structuredClone(collection);
   shrunk.extent.temporal.interval[0][0] = '2026-10-24T14:00:00Z';
   mustFail(file, 'a Collection with a shrunk extent', rebuildCollection(shrunk, items), 'not the canonical Collection');
@@ -782,9 +805,6 @@ const brokenFooters = {
   },
   'no file.counter': (doc) => {
     delete doc.file.counter;
-  },
-  'version 0.2.0': (doc) => {
-    doc.version = '0.2.0';
   },
   'no clock': (doc) => {
     delete doc.clock;
@@ -825,8 +845,9 @@ for (const name of footerFiles) {
     mustFail(file, `a footer with ${what}`, checkFooter(doc));
   }
   const patch = read(file);
-  patch.version = '0.1.7';
-  report(file, checkFooter(patch).map((e) => `a 0.1.7 footer fails, ${e}`));
+  patch.version = patchVersion;
+  report(file, checkFooter(patch).map((e) => `a ${patchVersion} footer fails, ${e}`));
+  for (const other of otherMinors) mustFail(file, `a footer of version ${other}`, checkFooter({ ...read(file), version: other }), '/version');
 }
 {
   const [, , fixture] = itemOf('moving');
@@ -1151,6 +1172,9 @@ for (const [what, mutate] of Object.entries(brokenTemplates)) {
   const doc = structuredClone(hinted.doc);
   mutate(doc);
   mustFail(hinted.file, `a template with ${what}`, checkTemplate(doc));
+}
+for (const other of otherMinors) {
+  mustFail(hinted.file, `a template of version ${other}`, checkTemplate({ ...hinted.doc, template_version: other }), 'template_version');
 }
 // The setup step rules of issue #29. The template schema refuses each one, and so does manifestErrors on its own,
 // with the message that names the rule. Each layer is asserted alone, so neither can hide a gap in the other.

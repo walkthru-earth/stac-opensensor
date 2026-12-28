@@ -81,7 +81,7 @@ Credit Osu air sensor owner when you use the data.
 
 - Producer Osu air sensor owner. Host Source Cooperative, <https://source.coop/walkthru-earth/opensensor-space>.
 - Measured by the board the
-  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/2c290185a4db613935b36ff46ba6869b48ce45d7/docs/shared/templates/m5stack-cores3/66a8ddb5c75809db24018273705fbe1a53899818fcebce878d7846e235c80fa6.json)
+  [board template](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/0000000000000000000000000000000000000000/docs/shared/templates/m5stack-cores3/66a8ddb5c75809db24018273705fbe1a53899818fcebce878d7846e235c80fa6.json)
   describes.
 - Columns from the
   [firmware column dictionary](https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/b7ca67c2cd2f7f5dbec6a555b2b57a4c736af4df/firmware/esp-idf-cores3/bringup/telemetry_fields.inc).
