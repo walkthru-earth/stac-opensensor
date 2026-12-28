@@ -523,6 +523,7 @@ store behind it. Source Cooperative is the one public store this profile knows. 
 has the `region` `us-west-2` and the `title` `Source Cooperative`, whatever `region` the upload signs for.
 The documents then equal those of a `sourcecoop` target for the same place, byte for byte.
 The provider with the role `host` does not come from the target and stays what the owner config says.
+For files at source.coop that is Source Cooperative, see [Providers and mirrors](#providers-and-mirrors).
 
 [fixtures/upload-targets.json](fixtures/upload-targets.json) holds accepted targets with their glob, scheme and https folder,
 and targets that MUST be refused, for the tests of the board and the app.
@@ -554,9 +555,20 @@ since GDAL takes no glob. The README column table names each quantity by its CF 
 
 ### Providers and mirrors
 
+The provider with the role `host` is, in the words of STAC, "the actual provider offering the data on their storage".
+It is not who runs an upload service, gives the keys or does removals. It is not the cloud company under a bucket either,
+so an owner who publishes from a bucket of their own is the host.
+
+Source Cooperative is the host of every Thing whose files are at source.coop, whoever has the account there and whether the board
+uploads directly or through a gateway. The owner config then gives the provider `Source Cooperative` with the role `host`,
+and its `url` is the page of the product, `https://source.coop/<account>/<product>`.
+For the shared place that is `https://source.coop/walkthru-earth/opensensor-space`.
+Walkthru.Earth runs that place and its upload service, and is who to ask for a key or a removal. It does not host the files.
+
 Portolan calls a Collection a mirror when no `producer` provider has the host's name, compared trimmed and case folded.
-A Thing whose owner also hosts the bucket lists one provider with the roles `producer`, `licensor` and `host` and is official.
-A Thing uploaded to a host such as Walkthru.Earth or a community network is a mirror.
+A Thing whose owner is also the host lists one provider with the roles `producer`, `licensor` and `host` and is official.
+A Thing with another host, such as Source Cooperative or a community network, is a mirror.
+Its owner stays the `producer` and `licensor`.
 A mirror MUST link its source with `via`, so the owner config then MUST give `source_url`, an https page about the Thing.
 A board with no `source_url` for a mirror publishes no Collection and reports it at setup.
 
@@ -1102,7 +1114,7 @@ They share one root Catalog here to keep the example small. In a real store the 
 | [templates/elecrow-crowpanel-epaper-42/4d346d34….json](templates/elecrow-crowpanel-epaper-42/4d346d345f8035bdf6e51f88e28e182223ef916e125bb33f7febc8e03907ed12.json) | CrowPanel template, `crowpanel-epaper-telemetry-v2`, 16 columns |
 | [templates/waveshare-esp32-s3-epaper-397/158c62c6….json](templates/waveshare-esp32-s3-epaper-397/158c62c61074d1d1cd48622792f693b94f24255b8c3ae8d52e5ac0f9ad923c63.json) | Waveshare ePaper-3.97 template, `waveshare-epaper-397-telemetry-v2`, 16 columns, with no example Thing |
 | [examples/catalog.json](examples/catalog.json), [README.md](examples/README.md), [AGENTS.md](examples/AGENTS.md) | Root Catalog of the catalog host with its README and agent guide |
-| [examples/thing=3f2b9c1e…/README.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/README.md) | README of the fixed Thing on Source Cooperative, a mirror hosted by Walkthru.Earth |
+| [examples/thing=3f2b9c1e…/README.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/README.md) | README of the fixed Thing on Source Cooperative, a mirror hosted by Source Cooperative |
 | [examples/thing=3f2b9c1e…/AGENTS.md](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/AGENTS.md) | Its guide for AI agents |
 | [examples/thing=3f2b9c1e…/year=2026/month=10/catalog.json](examples/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=2026/month=10/catalog.json) | Month Catalog that links its File Items |
 | [examples/thing=7c1e4b9a…/README.md](examples/thing=7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46/README.md) | README of the moving Thing in the owner's own Amazon S3 bucket, official |

@@ -27,6 +27,7 @@ import {
 import {
   RESOLUTION, TOLERANCE, EXT, bboxOf, geometryOf, buildItem, buildCollection, differences, windowOf, partitionOf, hhmmOf,
   earliest, isLocated, microsOf, latestFile, fileNameOf, targetOf,
+  SOURCE_COOP,
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
 import {
@@ -270,10 +271,19 @@ const checkRows = (fixture) => {
 const files = readdirSync('examples', { recursive: true }).filter((n) => n.endsWith('.json')).sort()
   .map((n) => `examples/${n}`);
 const docs = new Map(files.map((file) => [file, read(file)]));
+// Source Cooperative hosts the files at source.coop (OD-2026-12-28-3). Only the examples are held to it and not
+// npm run validate, since a published Collection names the old host until the settings of its board change.
+const hostErrors = (doc) => {
+  if (!Object.values(doc['storage:schemes'] ?? {}).some((s) => s.platform === SOURCE_COOP.platform)) return [];
+  const [account, product] = doc['partition:glob'].replace('s3://', '').split('/');
+  const host = doc.providers.find((p) => p.roles.includes('host'));
+  return host?.name === 'Source Cooperative' && host.url === `https://source.coop/${account}/${product}` ? []
+    : ['the host of files at source.coop is not Source Cooperative with the page of the product'];
+};
 const collections = new Map();
 for (const [file, doc] of docs) {
   if (doc.type === 'Collection') {
-    report(file, checkCollection(file, doc));
+    report(file, [...checkCollection(file, doc), ...hostErrors(doc)]);
     collections.set(doc.id, [file, doc]);
   }
 }
@@ -1758,6 +1768,14 @@ for (const platform of platforms) {
   const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target: targets['MinIO on the LAN'][0] } });
   doc['storage:schemes'].upload.platform = platform;
   report(osuFile, [...schemaErrors(profile, doc), ...shared.portolanErrors(doc)].map((e) => `the custom-s3 platform ${platform}, ${e}`));
+}
+for (const [what, change] of Object.entries({
+  'Walkthru.Earth as the host of files at source.coop': { name: 'Walkthru.Earth', url: 'https://walkthru.earth' },
+  'the page of another product as the host url': { url: 'https://source.coop/walkthru-earth/indices' },
+})) {
+  const doc = structuredClone(docs.get(osuFile));
+  Object.assign(hostOf(doc), change);
+  mustFail(osuFile, `a Collection with ${what}`, hostErrors(doc));
 }
 for (const [file, collection] of collections.values()) {
   const mirror = !collection.providers.some((p) => p.roles.includes('producer') && p.roles.includes('host'));
