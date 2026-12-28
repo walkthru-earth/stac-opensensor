@@ -6,7 +6,7 @@ New decisions go at the top of the first table.
 
 These sources feed it.
 
-- The proposal of 2026-12-28, id `OD-2026-12-28-1`, which waits for the owner.
+- The owner decisions of 2026-12-28, ids `OD-2026-12-28-1` and `OD-2026-12-28-2`.
 - The owner decisions of 2026-12-22, ids `OD-2026-12-22-1` and `OD-2026-12-22-2`.
 - The owner decisions of 2026-12-17, ids `OD-2026-12-17-1` and `OD-2026-12-17-2`.
 - The owner decisions of 2026-11-17, id `OD-2026-11-17-1`.
@@ -28,11 +28,12 @@ Status words mean the following.
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
 
-## Proposal of 2026-12-28
+## Owner decisions of 2026-12-28
 
 | Id | Decision | Status |
 | --- | --- | --- |
-| OD-2026-12-28-1 | A generic S3 target MAY give `public_endpoint`, the https address people read at. The owner wants one shared Source Cooperative product for the Things of all people, and a board of a hosted Thing would upload to a gateway that speaks S3. Without the field the documents name the gateway. With it they name the public store and never the gateway. The name says whose address it is and sits beside `endpoint`. A second target kind for a gateway was not taken, since a board already uploads to a generic store. A public `region` was not taken, since one region can serve both and the region of Source Cooperative is known. With `https://data.source.coop` the documents equal those of a `sourcecoop` target for the same place, and a target with no `prefix` is refused, since the first segment is the product. A hosted Thing with no page of its own links the registry, `https://registry.opensensor.space/#<uuid>`, as its source. A page for each Thing was not taken, since the registry page lists every Thing and needs only the UUID as the `id` of each row, a change of the registry. The address opens the top of the page until the page has that row, also for a Thing that is not listed yet. Direct writes to a public store depart from H8. That is a decision of its own for the owner, and this row does not make it. See [Public endpoint](../PROFILE.md#public-endpoint) and [Providers and mirrors](../PROFILE.md#providers-and-mirrors). | open, needs firmware, app and registry changes |
+| OD-2026-12-28-2 | A board of a hosted Thing writes to the public store through a gateway that speaks S3, in place of a private intake. This changes H8 for hosted Things only. The gateway holds the key of the store, and each Thing has a key of its own that reaches only its own folders. An intake with a copy job was not taken, since only an intake for each Thing would keep them apart, and the copy adds a delay. The owner decision is in firmware issue [#333](https://github.com/walkthru-earth/opensensor-space-firmware/issues/333#issuecomment-8147335610) and the comparison in [#336](https://github.com/walkthru-earth/opensensor-space-firmware/issues/336). | decided, gateway not deployed |
+| OD-2026-12-28-1 | A generic S3 target MAY give `public_endpoint`, the https address people read at. The owner wants one shared Source Cooperative product for the Things of all people, and a board of a hosted Thing uploads to a gateway that speaks S3, per OD-2026-12-28-2. Without the field the documents name the gateway. With it they name the public store and never the gateway. The name says whose address it is and sits beside `endpoint`. A second target kind for a gateway was not taken, since a board already uploads to a generic store. A public `region` was not taken, since one region can serve both and the region of Source Cooperative is known. With `https://data.source.coop` the documents equal those of a `sourcecoop` target for the same place, and a target with no `prefix` is refused, since the first segment is the product. The owner approved the field. The registry as the source of a hosted Thing is not named in that approval and stays an [open question](#open-questions). Until it is answered, PROFILE.md says that a hosted Thing with no page of its own links the registry, `https://registry.opensensor.space/#<uuid>`, as its source. A page for each Thing was not taken, since the registry page lists every Thing and needs only the UUID as the `id` of each row, a change of the registry. The address opens the top of the page until the page has that row, also for a Thing that is not listed yet. See [Public endpoint](../PROFILE.md#public-endpoint) and [Providers and mirrors](../PROFILE.md#providers-and-mirrors). | decided except the registry as source, needs firmware, app and registry changes |
 
 ## Owner decisions of 2026-12-22
 
@@ -148,7 +149,7 @@ These rows were rebuilt from issues and decision records, not from the bridge. T
 | H5 | 10-19 | Lose at most one window on a fault | decided |
 | H6 | 10-19 | `pms_status` 6 means sleeping | decided, see Q43 |
 | H7 | 10-19 | Signing key in `secrets/.env`, signing is local only | decided |
-| H8 | 10-19 | Boards get upload only credentials into a private intake product | decided |
+| H8 | 10-19 | Boards get upload only credentials into a private intake product | decided, changed for hosted Things by OD-2026-12-28-2 |
 | H9 | 10-26 | Firmware repo renamed to opensensor-space-firmware | decided |
 | H10 | 10-26 | The spec is the contract. Firmware merges without waiting for mobile | decided |
 | H11 | 10-26 | Plugins are manifest first | decided |
@@ -167,8 +168,7 @@ These rows were rebuilt from issues and decision records, not from the bridge. T
 
 | Question | Source | Owner |
 | --- | --- | --- |
-| Does a generic target get `public_endpoint`, and does a hosted Thing link the registry as its source | OD-2026-12-28-1 | owner |
-| May a board of a hosted Thing write to a public store through a gateway, in place of a private intake | H8, firmware issue #336 | owner |
+| Does a hosted Thing with no page of its own link the registry as its source | OD-2026-12-28-1 | owner |
 | The phone as a template owner, with an optional `firmware` block in the template | stac issue #5 | spec |
 | Where calibration offsets and `calibration_id` values live | stac issue #2 | spec |
 | Derived aggregates and Discover products, their ids, layout and STAC | stac issue #6, DR0002 | owner, then spec |

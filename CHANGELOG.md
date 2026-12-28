@@ -16,7 +16,7 @@ The next minor version ships together with regenerated firmware templates.
   such as a gateway. It is the `platform` of `storage:schemes` and of every read address in README.md and AGENTS.md.
   With `https://data.source.coop` the documents equal those of a `sourcecoop` target. Without it nothing changes.
   That address needs a `prefix`, since its first segment is the product, also when it is the `endpoint`.
-  Proposed in OD-2026-12-28-1. `fixtures/upload-targets.json` holds accepted and refused targets for firmware and app tests
+  Decided in OD-2026-12-28-1. `fixtures/upload-targets.json` holds accepted and refused targets for firmware and app tests
 - PROFILE.md says what the `via` link of a hosted Thing with no page of its own is, `https://registry.opensensor.space/#<uuid>`
 - One shared column list for every board, `registry/columns.json`, OD-2026-12-22-2. It gives each column name its one type,
   unit, property and Parquet `field_id`, and lists the columns of each board, 38 on CoreS3, 16 on the two e-paper boards and
