@@ -12,6 +12,12 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Added
 
+- `public_endpoint` on a generic S3 upload target, the https address people read at when the board uploads to another one,
+  such as a gateway. It is the `platform` of `storage:schemes` and of every read address in README.md and AGENTS.md.
+  With `https://data.source.coop` the documents equal those of a `sourcecoop` target. Without it nothing changes.
+  That address needs a `prefix`, since its first segment is the product, also when it is the `endpoint`.
+  Decided in OD-2026-12-28-1. `fixtures/upload-targets.json` holds accepted and refused targets for firmware and app tests
+- PROFILE.md says what the `via` link of a hosted Thing with no page of its own is, `https://registry.opensensor.space/#<uuid>`
 - One shared column list for every board, `registry/columns.json`, OD-2026-12-22-2. It gives each column name its one type,
   unit, property and Parquet `field_id`, and lists the columns of each board, 38 on CoreS3, 16 on the two e-paper boards and
   50 on the Waveshare V2. `check-profile` and `npm run validate` hold every template to it. The bundled templates,
@@ -115,6 +121,13 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Changed
 
+- A Collection can now be refused for the `platform` of any `custom-s3` scheme. It is `http` or `https`, a host and an optional
+  port of 1 to 5 digits, with nothing after it. Before, only the scheme of the glob was checked, and only for a path. A user,
+  a query, a fragment or a port that is no number is refused now. A host name holds ASCII letters, digits, dots, hyphens,
+  underscores, characters that are not ASCII and are no space or control character, and placeholders. An IPv6 address stays valid.
+  No example and no board target changes
+- The DuckDB query of README.md and AGENTS.md quotes every value and column name by the SQL rules. A file whose query would hold
+  a control character is not written. No example changes
 - The example and golden files of the three boards have the new names.
   The CoreS3 and CrowPanel rows gain the `sequence` column. The month Catalog titles a further file of a window with `, file 2`
 - Readers drop repeated rows by Thing, boot id and `sequence`, and no longer by Thing and time. After a clock correction two

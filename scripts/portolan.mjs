@@ -49,20 +49,30 @@ export const accessOf = (collection) => {
   return undefined;
 };
 
+// A value and a column name in the DuckDB text. Each is quoted by the SQL rules here, whatever a schema checked before.
+// A control character, such as a line break, has no place in the text, so the document is not written.
+const sqlSafe = (value) => {
+  const text = String(value);
+  if (/\p{Cc}/u.test(text)) throw new Error(`a control character in ${JSON.stringify(text)}, a value of the DuckDB text`);
+  return text;
+};
+const sqlText = (value) => `'${sqlSafe(value).replaceAll("'", "''")}'`;
+const sqlName = (name) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : `"${sqlSafe(name).replaceAll('"', '""')}"`);
+
 // The DuckDB settings a reader needs for the store, before the read_parquet call. Anonymous, public read.
 const duckdbSecret = (access) => {
   if (access.scheme === 'az') {
-    return [`CREATE SECRET (TYPE azure, ACCOUNT_NAME '${access.entry.account}');`];
+    return [`CREATE SECRET (TYPE azure, ACCOUNT_NAME ${sqlText(access.entry.account)});`];
   }
   if (access.scheme === 'gs') return [];
   if (access.entry?.type === 'custom-s3') {
     // DuckDB puts the bucket in front of the endpoint itself in vhost style, so the endpoint drops {bucket}.
     const vhost = access.entry.platform.includes('{bucket}');
     const host = access.entry.platform.replace(/^https?:\/\//, '').replace('{bucket}.', '');
-    return [`CREATE SECRET (TYPE s3, ENDPOINT '${host}', URL_STYLE '${vhost ? 'vhost' : 'path'}'`
-      + `${access.entry.region ? `, REGION '${access.entry.region}'` : ''}${access.endpoint.startsWith('http://') ? ', USE_SSL false' : ''});`];
+    return [`CREATE SECRET (TYPE s3, ENDPOINT ${sqlText(host)}, URL_STYLE '${vhost ? 'vhost' : 'path'}'`
+      + `${access.entry.region ? `, REGION ${sqlText(access.entry.region)}` : ''}${access.endpoint.startsWith('http://') ? ', USE_SSL false' : ''});`];
   }
-  return [`CREATE SECRET (TYPE s3, REGION '${access.entry.region}');`];
+  return [`CREATE SECRET (TYPE s3, REGION ${sqlText(access.entry.region)});`];
 };
 
 // The GDAL path of one file and the config options for anonymous read. GDAL takes no glob, so it opens one file.
@@ -83,7 +93,7 @@ const gdalOf = (access) => {
 
 const readParquet = (glob) => [
   'SELECT * FROM read_parquet(',
-  `  '${glob}',`,
+  `  ${sqlText(glob)},`,
   '  hive_partitioning = true,',
   "  hive_types = {'year': 'INTEGER', 'month': 'INTEGER', 'day': 'INTEGER'},",
   '  union_by_name = true)',
@@ -182,7 +192,7 @@ export const renderCollectionReadme = (collection) => {
     '```sql',
     ...duckdbSecret(access),
     ...readParquet(collection['partition:glob']),
-    `ORDER BY ${data['table:primary_datetime']};`,
+    `ORDER BY ${sqlName(data['table:primary_datetime'])};`,
     '```',
     '',
     'Read the year, month and day keys as integers and union the files by column name,',
@@ -213,8 +223,8 @@ export const renderCollectionAgents = (collection) => {
   const primary = collection['opensensor:primary'];
   // The hourly mean counts a primary value only when it passes its gate, as the Quality section says.
   const gate = columns.find((c) => c.name === primary)?.['opensensor:valid_when'];
-  const literal = (v) => (typeof v === 'string' ? `'${v.replaceAll("'", "''")}'` : String(v));
-  const condition = gate && (gate.finite ? `isfinite(${gate.column})` : `${gate.column} = ${literal(gate.equals)}`);
+  const literal = (v) => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : sqlText(v));
+  const condition = gate && (gate.finite ? `isfinite(${sqlName(gate.column)})` : `${sqlName(gate.column)} = ${literal(gate.equals)}`);
   const filter = condition ? ` FILTER (WHERE ${condition})` : '';
   const time = data['table:primary_datetime'];
   return markdown([
@@ -257,10 +267,10 @@ export const renderCollectionAgents = (collection) => {
     '',
     '```sql',
     ...duckdbSecret(access),
-    `SELECT date_trunc('hour', ${time}) AS hour,`,
-    `  ${primary ? `avg(${primary})${filter} AS mean_${primary}` : 'count(*) AS rows'}`,
+    `SELECT date_trunc('hour', ${sqlName(time)}) AS hour,`,
+    `  ${primary ? `avg(${sqlName(primary)})${filter} AS ${sqlName(`mean_${primary}`)}` : 'count(*) AS rows'}`,
     'FROM read_parquet(',
-    `  '${collection['partition:glob']}',`,
+    `  ${sqlText(collection['partition:glob'])},`,
     '  hive_partitioning = true,',
     "  hive_types = {'year': 'INTEGER', 'month': 'INTEGER', 'day': 'INTEGER'},",
     '  union_by_name = true)',

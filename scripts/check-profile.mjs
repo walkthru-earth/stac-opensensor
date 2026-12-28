@@ -26,7 +26,7 @@ import {
 } from 'h3-js';
 import {
   RESOLUTION, TOLERANCE, EXT, bboxOf, geometryOf, buildItem, buildCollection, differences, windowOf, partitionOf, hhmmOf,
-  earliest, isLocated, microsOf, latestFile, fileNameOf,
+  earliest, isLocated, microsOf, latestFile, fileNameOf, targetOf,
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
 import {
@@ -1636,6 +1636,45 @@ for (const [what, [target, prefix, type]] of Object.entries(targets)) {
   mustFail(osuFile, 'a gs Collection that lists the Storage extension with no storage:schemes', shared.portolanErrors(doc),
     'Storage extension');
 }
+// The golden upload targets, which the firmware and the app load too. An accepted one gives exactly its glob, its scheme
+// and its https folder. A refused one gives no Collection.
+const goldenTargets = read('fixtures/upload-targets.json');
+const documentsOf = (target, thing = osu) => {
+  const doc = rebuildThing({ ...thing, owner: { ...thing.owner, target } });
+  return doc && [JSON.stringify(doc), renderCollectionReadme(doc), renderCollectionAgents(doc)];
+};
+for (const { name, target, partition_glob: glob, storage_schemes: schemes, https } of goldenTargets.accepted) {
+  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target } });
+  const got = targetOf(target, goldenTargets.thing);
+  const errors = got.error ? [got.error] : differences({ glob, schemes }, got);
+  if (!doc) {
+    errors.push('it gives no Collection');
+  } else {
+    errors.push(...schemaErrors(profile, doc), ...shared.portolanErrors(doc));
+    if (accessOf(doc)?.https !== https) errors.push(`the https folder is ${accessOf(doc)?.https}, not ${https}`);
+    // Readers never see where the board uploads to, unless they read there too.
+    const upload = target.public_endpoint && target.public_endpoint !== target.endpoint && target.endpoint.replace(/^https?:\/\/(\{bucket\}\.)?/, '');
+    if (upload && documentsOf(target).some((text) => text.includes(upload))) errors.push(`a document names the upload endpoint ${upload}`);
+  }
+  report('fixtures/upload-targets.json', errors.map((e) => `${name}, ${e}`));
+}
+// A gateway in front of Source Cooperative gives the same bytes as a sourcecoop target for the same place, for each Thing.
+const gateways = goldenTargets.accepted.filter(({ target }) => target.public_endpoint === 'https://data.source.coop');
+if (gateways.length < 3) report('fixtures/upload-targets.json', [`${gateways.length} gateways in front of Source Cooperative, not 3 or more`]);
+for (const { name, target } of gateways) {
+  const [product, ...rest] = target.prefix.split('/');
+  const direct = { kind: 'sourcecoop', account: target.bucket, product, ...(rest.length > 0 ? { prefix: rest.join('/') } : {}) };
+  for (const thing of things) {
+    const [ours, theirs] = [target, direct].map((t) => documentsOf(t, thing));
+    if (!ours || JSON.stringify(ours) !== JSON.stringify(theirs)) {
+      report('fixtures/upload-targets.json', [`${name}, the documents of ${thing.dir} are not those of a sourcecoop target`]);
+    }
+  }
+}
+for (const { name, target } of goldenTargets.refused) {
+  mustFail('fixtures/upload-targets.json', `an upload target with ${name}`, [targetOf(target, goldenTargets.thing).error ?? ''], 'endpoint');
+}
+
 const brokenOwners = {
   'an ftp target': (o) => { o.target = { kind: 'ftp', bucket: 'sensors' }; },
   'a generic endpoint with a path': (o) => { o.target = { kind: 's3', flavor: 'generic', bucket: 'b1', endpoint: 'https://s3.example.com/x' }; },
@@ -1705,6 +1744,21 @@ const brokenPortolan = {
     else entry.container = 'another-container';
   },
 };
+// The platform rule of a custom-s3 scheme. It is about the form only, so a store of another writer may have any host.
+const platforms = ['http://minio.local:9000', 'http://minio_1:9000', 'http://10.0.0.5', 'http://[2001:db8::1]:9000', 'https://S3.Example.com',
+  'https://réad.example.org', 'https://{bucket}.objects.example.org', 'https://{bucket}.{region}.example.com', 'https://s3.{region}.example.com',
+  'https://данные.example.org'];
+const brokenPlatforms = ['https://user@s3.example.com', 'https://user:pass@s3.example.com', 'https://s3.example.com?x=1',
+  'https://s3.example.com#x', 'https://s3.example.com/', 'https://s3.example.com/bucket', 'https://s3.example.com\\bucket',
+  'https://s3.example .com', 'https://s3.example.com:', 'https://s3.example.com:port', 'https://s3.example.com:123456', 'https://:9000',
+  'https://', 's3://bucket', 's3.example.com', 'https://s3.{}.example.com', 'https://s3.{region.example.com',
+  ...["'", '"', '`', '<', '>', '|', ';', '$', '(', ')', '%', '&', ',', '\n', '\u0000', '\u0007', '\u007f', '\u0085', '\u00a0', '\u2028']
+    .map((sign) => `https://s3${sign}a.example.com`)];
+for (const platform of platforms) {
+  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target: targets['MinIO on the LAN'][0] } });
+  doc['storage:schemes'].upload.platform = platform;
+  report(osuFile, [...schemaErrors(profile, doc), ...shared.portolanErrors(doc)].map((e) => `the custom-s3 platform ${platform}, ${e}`));
+}
 for (const [file, collection] of collections.values()) {
   const mirror = !collection.providers.some((p) => p.roles.includes('producer') && p.roles.includes('host'));
   const cases = {
@@ -1719,6 +1773,9 @@ for (const [file, collection] of collections.values()) {
       : { 'a custom-s3 platform with a path': (doc) => {
         Object.assign(Object.values(doc['storage:schemes'])[0], { type: 'custom-s3', platform: 'https://s3.example.com/bucket' });
       } }),
+    ...Object.fromEntries(brokenPlatforms.map((platform) => [`the custom-s3 platform ${JSON.stringify(platform)}`, (doc) => {
+      doc['storage:schemes'].other = { type: 'custom-s3', platform, bucket: 'another-bucket' };
+    }])),
   };
   for (const [what, mutate] of Object.entries(cases)) {
     const doc = structuredClone(collection);
@@ -1819,6 +1876,59 @@ for (const [file, doc] of [[catalogFile, catalog], ...timeCatalogs]) {
   }
 }
 
+// The renderers quote each value of the DuckDB text themselves, also one the schema refuses. A control character gives no file.
+{
+  const [file, collection] = collections.get('3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13');
+  const withTarget = (name) => rebuildThing({ ...osu, owner: { ...osu.owner, target: targets[name][0] } });
+  const rename = (doc, from, to) => {
+    const data = doc.item_assets.data;
+    for (const c of data['table:columns']) {
+      if (c.name === from) c.name = to;
+      if (c['opensensor:valid_when']?.column === from) c['opensensor:valid_when'].column = to;
+    }
+    if (doc['opensensor:primary'] === from) doc['opensensor:primary'] = to;
+    if (data['table:primary_datetime'] === from) data['table:primary_datetime'] = to;
+  };
+  const time = collection.item_assets.data['table:primary_datetime'];
+  const primary = collection['opensensor:primary'];
+  // Each case sets one value to a text and names what the README.md and the AGENTS.md then hold.
+  const values = {
+    'custom-s3 platform': ['MinIO on the LAN', (doc, v) => { doc['storage:schemes'].upload.platform = `http://${v}`; },
+      "ENDPOINT 'a''b\"c'", "ENDPOINT 'a''b\"c'"],
+    'custom-s3 region': ['Cloudflare R2', (doc, v) => { doc['storage:schemes'].upload.region = v; }, "REGION 'a''b\"c'", "REGION 'a''b\"c'"],
+    'aws-s3 region': ['Amazon S3', (doc, v) => { doc['storage:schemes'].upload.region = v; }, "REGION 'a''b\"c'", "REGION 'a''b\"c'"],
+    'ms-azure account': ['Azure Blob Storage', (doc, v) => { doc['storage:schemes'].upload.account = v; },
+      "ACCOUNT_NAME 'a''b\"c'", "ACCOUNT_NAME 'a''b\"c'"],
+    'glob bucket': ['MinIO on the LAN', (doc, v) => {
+      doc['storage:schemes'].upload.bucket = v;
+      doc['partition:glob'] = doc['partition:glob'].replace('sensors', () => v);
+    }, "  's3://a''b\"c/aq/", "  's3://a''b\"c/aq/"],
+    'glob prefix': ['MinIO on the LAN', (doc, v) => { doc['partition:glob'] = doc['partition:glob'].replace('/aq/', () => `/${v}/`); },
+      "  's3://sensors/a''b\"c/", "  's3://sensors/a''b\"c/"],
+    'time column': ['MinIO on the LAN', (doc, v) => rename(doc, time, v), 'ORDER BY "a\'b""c";', 'date_trunc(\'hour\', "a\'b""c")'],
+    'primary column': ['MinIO on the LAN', (doc, v) => rename(doc, primary, v), undefined, 'avg("a\'b""c")'],
+    'gate column': ['MinIO on the LAN', (doc, v) => {
+      doc.item_assets.data['table:columns'].find((c) => c.name === primary)['opensensor:valid_when'] = { column: v, equals: true };
+    }, undefined, 'WHERE "a\'b""c" = true)'],
+    'gate value': ['MinIO on the LAN', (doc, v) => {
+      doc.item_assets.data['table:columns'].find((c) => c.name === primary)['opensensor:valid_when'] = { column: 'ok', equals: v };
+    }, undefined, "WHERE ok = 'a''b\"c')"],
+  };
+  for (const [what, [name, set, ...wants]] of Object.entries(values)) {
+    for (const [at, render] of [renderCollectionReadme, renderCollectionAgents].entries()) {
+      if (wants[at] === undefined) continue;
+      const doc = withTarget(name);
+      set(doc, 'a\'b"c');
+      if (!render(doc).includes(wants[at])) report(file, [`${render.name} does not quote the ${what} as ${wants[at]}`]);
+      const control = withTarget(name);
+      set(control, 'a\nb');
+      const errors = [];
+      try { render(control); } catch (e) { errors.push(e.message); }
+      mustFail(file, `${render.name} with a line break in the ${what}`, errors);
+    }
+  }
+}
+
 // The thumbnail is the union of the Item cells. Twice the Items, or one cell passed twice with no dedupe, gives the same
 // bytes as once, and the cell is filled.
 {
@@ -1858,4 +1968,4 @@ if (failures > 0) {
 }
 console.log(`Profile OK. ${templates.size} templates, ${collections.size} Collections, ${items.length} Items `
   + `rebuilt from rows, ${footerFiles.length} footers with geo keys, ${built.size} Portolan files rebuilt, `
-  + `${Object.keys(targets).length} upload targets, ${rejected} broken cases rejected`);
+  + `${Object.keys(targets).length + goldenTargets.accepted.length} upload targets, ${rejected} broken cases rejected`);
