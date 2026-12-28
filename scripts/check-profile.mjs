@@ -1746,11 +1746,14 @@ const brokenPortolan = {
 };
 // The platform rule of a custom-s3 scheme. It is about the form only, so a store of another writer may have any host.
 const platforms = ['http://minio.local:9000', 'http://minio_1:9000', 'http://10.0.0.5', 'http://[2001:db8::1]:9000', 'https://S3.Example.com',
-  'https://réad.example.org', 'https://{bucket}.objects.example.org', 'https://{bucket}.{region}.example.com', 'https://s3.{region}.example.com'];
+  'https://réad.example.org', 'https://{bucket}.objects.example.org', 'https://{bucket}.{region}.example.com', 'https://s3.{region}.example.com',
+  'https://данные.example.org'];
 const brokenPlatforms = ['https://user@s3.example.com', 'https://user:pass@s3.example.com', 'https://s3.example.com?x=1',
   'https://s3.example.com#x', 'https://s3.example.com/', 'https://s3.example.com/bucket', 'https://s3.example.com\\bucket',
   'https://s3.example .com', 'https://s3.example.com:', 'https://s3.example.com:port', 'https://s3.example.com:123456', 'https://:9000',
-  'https://', 's3://bucket', 's3.example.com'];
+  'https://', 's3://bucket', 's3.example.com', 'https://s3.{}.example.com', 'https://s3.{region.example.com',
+  ...["'", '"', '`', '<', '>', '|', ';', '$', '(', ')', '%', '&', ',', '\n', '\u0000', '\u0007', '\u007f', '\u0085', '\u00a0', '\u2028']
+    .map((sign) => `https://s3${sign}a.example.com`)];
 for (const platform of platforms) {
   const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target: targets['MinIO on the LAN'][0] } });
   doc['storage:schemes'].upload.platform = platform;
@@ -1870,6 +1873,59 @@ for (const [file, doc] of [[catalogFile, catalog], ...timeCatalogs]) {
     if (!text.startsWith(`# ${escaped}`)) errors.push(`the first line is not # ${escaped}`);
     report(file, errors.map((e) => `a ${kind} with the title ${hostile}, ${e}`));
     mustFail(file, `a ${kind} with raw owner text`, rawOwnerText(text.replaceAll(escaped, hostile)), 'not escaped');
+  }
+}
+
+// The renderers quote each value of the DuckDB text themselves, also one the schema refuses. A control character gives no file.
+{
+  const [file, collection] = collections.get('3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13');
+  const withTarget = (name) => rebuildThing({ ...osu, owner: { ...osu.owner, target: targets[name][0] } });
+  const rename = (doc, from, to) => {
+    const data = doc.item_assets.data;
+    for (const c of data['table:columns']) {
+      if (c.name === from) c.name = to;
+      if (c['opensensor:valid_when']?.column === from) c['opensensor:valid_when'].column = to;
+    }
+    if (doc['opensensor:primary'] === from) doc['opensensor:primary'] = to;
+    if (data['table:primary_datetime'] === from) data['table:primary_datetime'] = to;
+  };
+  const time = collection.item_assets.data['table:primary_datetime'];
+  const primary = collection['opensensor:primary'];
+  // Each case sets one value to a text and names what the README.md and the AGENTS.md then hold.
+  const values = {
+    'custom-s3 platform': ['MinIO on the LAN', (doc, v) => { doc['storage:schemes'].upload.platform = `http://${v}`; },
+      "ENDPOINT 'a''b\"c'", "ENDPOINT 'a''b\"c'"],
+    'custom-s3 region': ['Cloudflare R2', (doc, v) => { doc['storage:schemes'].upload.region = v; }, "REGION 'a''b\"c'", "REGION 'a''b\"c'"],
+    'aws-s3 region': ['Amazon S3', (doc, v) => { doc['storage:schemes'].upload.region = v; }, "REGION 'a''b\"c'", "REGION 'a''b\"c'"],
+    'ms-azure account': ['Azure Blob Storage', (doc, v) => { doc['storage:schemes'].upload.account = v; },
+      "ACCOUNT_NAME 'a''b\"c'", "ACCOUNT_NAME 'a''b\"c'"],
+    'glob bucket': ['MinIO on the LAN', (doc, v) => {
+      doc['storage:schemes'].upload.bucket = v;
+      doc['partition:glob'] = doc['partition:glob'].replace('sensors', () => v);
+    }, "  's3://a''b\"c/aq/", "  's3://a''b\"c/aq/"],
+    'glob prefix': ['MinIO on the LAN', (doc, v) => { doc['partition:glob'] = doc['partition:glob'].replace('/aq/', () => `/${v}/`); },
+      "  's3://sensors/a''b\"c/", "  's3://sensors/a''b\"c/"],
+    'time column': ['MinIO on the LAN', (doc, v) => rename(doc, time, v), 'ORDER BY "a\'b""c";', 'date_trunc(\'hour\', "a\'b""c")'],
+    'primary column': ['MinIO on the LAN', (doc, v) => rename(doc, primary, v), undefined, 'avg("a\'b""c")'],
+    'gate column': ['MinIO on the LAN', (doc, v) => {
+      doc.item_assets.data['table:columns'].find((c) => c.name === primary)['opensensor:valid_when'] = { column: v, equals: true };
+    }, undefined, 'WHERE "a\'b""c" = true)'],
+    'gate value': ['MinIO on the LAN', (doc, v) => {
+      doc.item_assets.data['table:columns'].find((c) => c.name === primary)['opensensor:valid_when'] = { column: 'ok', equals: v };
+    }, undefined, "WHERE ok = 'a''b\"c')"],
+  };
+  for (const [what, [name, set, ...wants]] of Object.entries(values)) {
+    for (const [at, render] of [renderCollectionReadme, renderCollectionAgents].entries()) {
+      if (wants[at] === undefined) continue;
+      const doc = withTarget(name);
+      set(doc, 'a\'b"c');
+      if (!render(doc).includes(wants[at])) report(file, [`${render.name} does not quote the ${what} as ${wants[at]}`]);
+      const control = withTarget(name);
+      set(control, 'a\nb');
+      const errors = [];
+      try { render(control); } catch (e) { errors.push(e.message); }
+      mustFail(file, `${render.name} with a line break in the ${what}`, errors);
+    }
   }
 }
 

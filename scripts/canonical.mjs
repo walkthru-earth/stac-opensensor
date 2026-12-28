@@ -285,10 +285,12 @@ export const targetOf = (target, thing) => {
     if (!BUCKET.test(target.bucket ?? '') || !ENDPOINT.test(target.endpoint ?? '')) {
       return { error: 'a generic S3 target needs a bucket and an http or https endpoint with no path' };
     }
+    // The first segment of the prefix is the product. With no prefix thing=<uuid> would be the product.
+    if ((target.public_endpoint ?? target.endpoint) === SOURCE_COOP.platform && prefix === '') {
+      return { error: `the endpoint ${SOURCE_COOP.platform} needs a prefix that starts with the product` };
+    }
     // The scheme says where people read, and the region of Source Cooperative is known whatever region the upload signs for.
     if (target.public_endpoint === SOURCE_COOP.platform) {
-      // The first segment of the prefix is the product. With no prefix thing=<uuid> would be the product.
-      if (prefix === '') return { error: `the public_endpoint ${SOURCE_COOP.platform} needs a prefix that starts with the product` };
       return { glob: `s3://${target.bucket}/${tail}`, schemes: { upload: sourceCoopScheme(target.bucket) } };
     }
     return {

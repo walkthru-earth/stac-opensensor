@@ -477,8 +477,9 @@ A target the board cannot map gives no Collection, and the board reports it at s
 #### Platform
 
 The `platform` of a `custom-s3` scheme is the address people read the store at. The rule is about its form only.
-The host is a name, an IPv4 address or an IPv6 address in square brackets. A name may have capitals, underscores and letters that
-are not ASCII, and may hold a placeholder of the Storage extension, such as `{bucket}` or `{region}`.
+The host is a name, an IPv4 address or an IPv6 address in square brackets. A name holds ASCII letters in either case, digits, dots,
+hyphens and underscores, characters that are not ASCII and are no space or control character, and placeholders of the Storage
+extension, such as `{bucket}` or `{region}`. A placeholder is letters, digits and underscores in braces.
 Another writer may use all of these. A board writes only what [Upload targets](#upload-targets) and
 [Public endpoint](#public-endpoint) allow, and `{bucket}.` is the only placeholder the README.md and AGENTS.md of this profile fill in.
 
@@ -487,7 +488,9 @@ These are refused, also in a scheme that is not the one of the glob.
 - **A user or a password.** It can be a secret, and a public store needs none.
 - **A path, a query or a fragment, also a single slash at the end.** Readers put the bucket and the key right after the address,
   and the DuckDB and GDAL settings take its host and port only.
-- **A space, a backslash or a port that is not 1 to 5 digits.** Such a text is no address.
+- **Any other character in the host.** That is a space, a control character and every other ASCII sign, such as a quote,
+  a backtick, a backslash, `<`, `>`, `|`, `;`, `$`, `(`, `)` and `%`. No host name has them.
+- **A port that is not 1 to 5 digits.** Such a text is no address.
 
 #### Public endpoint
 
@@ -507,7 +510,8 @@ nothing changes.
 - **Other targets.** Only a generic target takes it. Every other target has one fixed address and refuses the field.
 - **Empty.** An empty text is refused. A writer with no value leaves the field out.
 - **Product.** With `https://data.source.coop` the first segment of `prefix` is the product, so a target with no `prefix` or an
-  empty one is refused. It would make `thing=<uuid>` the product, and no such place exists.
+  empty one is refused. It would make `thing=<uuid>` the product, and no such place exists. The same holds for a generic target
+  with no `public_endpoint` and that address as its `endpoint`.
 - **Known to the board.** A board that does not know the field publishes the upload `endpoint`. So an app MUST NOT set up a target
   that needs `public_endpoint` on such a board.
 
@@ -543,6 +547,8 @@ The files never hold a secret, a Wi-Fi name, a device PIN or a position finer th
 
 The README `Reading` section and the AGENTS `Queries` section give a DuckDB query for the target.
 It sets an anonymous secret for the store when DuckDB needs one, then reads the glob with `hive_types` and `union_by_name`.
+Every text value in it is in single quotes with a single quote inside doubled. A column name with another character than
+ASCII letters, digits and underscores, or with a digit first, is in double quotes. A file whose query would hold a control character is not written.
 The AGENTS `Access` section also gives the GDAL path of one file, `/vsis3/`, `/vsigs/` or `/vsiaz/`, with its config options,
 since GDAL takes no glob. The README column table names each quantity by its CF standard name, linked to its property URI.
 
