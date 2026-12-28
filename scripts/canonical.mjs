@@ -287,6 +287,8 @@ export const targetOf = (target, thing) => {
     }
     // The scheme says where people read, and the region of Source Cooperative is known whatever region the upload signs for.
     if (target.public_endpoint === SOURCE_COOP.platform) {
+      // The first segment of the prefix is the product. With no prefix thing=<uuid> would be the product.
+      if (prefix === '') return { error: `the public_endpoint ${SOURCE_COOP.platform} needs a prefix that starts with the product` };
       return { glob: `s3://${target.bucket}/${tail}`, schemes: { upload: sourceCoopScheme(target.bucket) } };
     }
     return {

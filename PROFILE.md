@@ -445,7 +445,7 @@ The v0.4.0 draft has the same rules and no published schema yet, so this profile
 | `partition:glob` is an absolute `s3`, `gs` or `az` URL, never a relative path or an https URL | MUST |
 | An `s3` glob has an `aws-s3` or `custom-s3` scheme whose `bucket` is the glob bucket, an `az` glob an `ms-azure` scheme whose `container` is the glob container | MUST |
 | The Storage extension v2.0.0 is listed exactly when `storage:schemes` is set | MUST |
-| The `platform` of a `custom-s3` scheme is `http` or `https` with a host and an optional port, and no path, user, query or fragment | MUST |
+| The `platform` of every `custom-s3` scheme is `http://` or `https://`, a host and an optional port of 1 to 5 digits, with nothing after it, see [Platform](#platform) | MUST |
 | Every File Item is linked by an `item` link of its month Catalog, and every `item` link names a File Item in the store | MUST |
 
 ### Upload targets
@@ -474,6 +474,21 @@ A store in virtual host style, an `endpoint` starting `{bucket}.`, is read in Du
 and `URL_STYLE 'vhost'`, since DuckDB puts the bucket in front itself.
 A target the board cannot map gives no Collection, and the board reports it at setup.
 
+#### Platform
+
+The `platform` of a `custom-s3` scheme is the address people read the store at. The rule is about its form only.
+The host is a name, an IPv4 address or an IPv6 address in square brackets. A name may have capitals, underscores and letters that
+are not ASCII, and may hold a placeholder of the Storage extension, such as `{bucket}` or `{region}`.
+Another writer may use all of these. A board writes only what [Upload targets](#upload-targets) and
+[Public endpoint](#public-endpoint) allow, and `{bucket}.` is the only placeholder the README.md and AGENTS.md of this profile fill in.
+
+These are refused, also in a scheme that is not the one of the glob.
+
+- **A user or a password.** It can be a secret, and a public store needs none.
+- **A path, a query or a fragment, also a single slash at the end.** Readers put the bucket and the key right after the address,
+  and the DuckDB and GDAL settings take its host and port only.
+- **A space, a backslash or a port that is not 1 to 5 digits.** Such a text is no address.
+
 #### Public endpoint
 
 A board can upload to one address while people read the same objects at another, for example through a gateway that speaks S3.
@@ -481,7 +496,7 @@ Then a generic target gives `public_endpoint`, the address people read at. It is
 nothing changes.
 
 - **Use.** It is the `platform` of `storage:schemes`, so every read address in the Collection, README.md and AGENTS.md comes
-  from it. The upload `endpoint` appears in no published file.
+  from it. The upload `endpoint` appears in no published file, unless the two are the same address, which is allowed.
 - **Same place.** The public store MUST serve each object under the same bucket and key, path style, as
   `<public_endpoint>/<bucket>/<prefix>/thing=<uuid>/`. This holds for an upload in virtual host style too.
   A public address that leaves out the bucket or changes the prefix cannot be named here.
@@ -491,12 +506,19 @@ nothing changes.
 - **Port.** 1 to 65535 with no leading zero. 443 is refused, since it is the default and one address has one form.
 - **Other targets.** Only a generic target takes it. Every other target has one fixed address and refuses the field.
 - **Empty.** An empty text is refused. A writer with no value leaves the field out.
+- **Product.** With `https://data.source.coop` the first segment of `prefix` is the product, so a target with no `prefix` or an
+  empty one is refused. It would make `thing=<uuid>` the product, and no such place exists.
+- **Known to the board.** A board that does not know the field publishes the upload `endpoint`. So an app MUST NOT set up a target
+  that needs `public_endpoint` on such a board.
+
+The form cannot tell that an address is public. `https://minio.local` fits the rules and only a LAN can read it.
+So whoever sets up a target SHOULD read one uploaded object at its public address.
 
 There is no public form of `region`. The one `region` signs the upload and is published, so a gateway takes the region of the
 store behind it. Source Cooperative is the one public store this profile knows. With `https://data.source.coop` the scheme
 has the `region` `us-west-2` and the `title` `Source Cooperative`, whatever `region` the upload signs for.
-The first segment of `prefix` is then the product, and the documents equal those of a `sourcecoop` target for the same place,
-byte for byte. The provider with the role `host` does not come from the target and stays what the owner config says.
+The documents then equal those of a `sourcecoop` target for the same place, byte for byte.
+The provider with the role `host` does not come from the target and stays what the owner config says.
 
 [fixtures/upload-targets.json](fixtures/upload-targets.json) holds accepted targets with their glob, scheme and https folder,
 and targets that MUST be refused, for the tests of the board and the app.
@@ -534,9 +556,11 @@ A board with no `source_url` for a mirror publishes no Collection and reports it
 
 The `source_url` SHOULD NOT lead to the store that holds the files, such as its product page, since the reader is there already.
 A hosted Thing is a mirror, because its owner produces the data and somebody else hosts it. Its `source_url` is the owner's page
-about the Thing. When there is none, it is the entry of the Thing on the page of the OpenSensor registry,
+about the Thing. When there is none, it is the address of the Thing on the page of the OpenSensor registry,
 `https://registry.opensensor.space/#<uuid>`, with the UUID in lower case. That page is not part of the store.
-The address follows from the UUID, so a board or an app can fill it in, and it opens the page before the Thing is listed there.
+The address follows from the UUID, so a board or an app can fill it in at setup, before the Thing is listed.
+It opens the row of the Thing once the page has a row with that UUID as its `id`. Until then it opens the top of the page,
+which lists other Things and does not name this one. So it is a fallback, and a page of the owner is better.
 An official Collection has no `via` link. Every Collection carries `updated`, which Portolan asks of a mirror.
 
 ### Catalog host documents

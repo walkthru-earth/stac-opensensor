@@ -343,9 +343,9 @@
             "then": {
               "properties": {
                 "platform": {
-                  "description": "The address people read the store at, with no path, user, query or fragment.",
+                  "description": "The address people read the store at, http or https with a host and an optional port and nothing after it.",
                   "type": "string",
-                  "pattern": "^https?://(\\{bucket\\}\\.)?[a-z0-9.-]+(:[0-9]{1,5})?$"
+                  "pattern": "^https?://(\\[[0-9A-Fa-f:.]+\\]|[^\\s/?#@:\\[\\]\\\\]+)(:[0-9]{1,5})?$"
                 }
               }
             }

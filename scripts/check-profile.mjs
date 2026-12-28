@@ -1639,8 +1639,8 @@ for (const [what, [target, prefix, type]] of Object.entries(targets)) {
 // The golden upload targets, which the firmware and the app load too. An accepted one gives exactly its glob, its scheme
 // and its https folder. A refused one gives no Collection.
 const goldenTargets = read('fixtures/upload-targets.json');
-const documentsOf = (target) => {
-  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target } });
+const documentsOf = (target, thing = osu) => {
+  const doc = rebuildThing({ ...thing, owner: { ...thing.owner, target } });
   return doc && [JSON.stringify(doc), renderCollectionReadme(doc), renderCollectionAgents(doc)];
 };
 for (const { name, target, partition_glob: glob, storage_schemes: schemes, https } of goldenTargets.accepted) {
@@ -1652,18 +1652,23 @@ for (const { name, target, partition_glob: glob, storage_schemes: schemes, https
   } else {
     errors.push(...schemaErrors(profile, doc), ...shared.portolanErrors(doc));
     if (accessOf(doc)?.https !== https) errors.push(`the https folder is ${accessOf(doc)?.https}, not ${https}`);
-    // Readers never see where the board uploads to.
-    const upload = target.public_endpoint && target.endpoint.replace(/^https?:\/\/(\{bucket\}\.)?/, '');
+    // Readers never see where the board uploads to, unless they read there too.
+    const upload = target.public_endpoint && target.public_endpoint !== target.endpoint && target.endpoint.replace(/^https?:\/\/(\{bucket\}\.)?/, '');
     if (upload && documentsOf(target).some((text) => text.includes(upload))) errors.push(`a document names the upload endpoint ${upload}`);
   }
   report('fixtures/upload-targets.json', errors.map((e) => `${name}, ${e}`));
 }
-{
-  // A gateway in front of Source Cooperative gives the same bytes as a sourcecoop target for the same place.
-  const same = goldenTargets.accepted.filter(({ https }) => https.startsWith('https://data.source.coop/'));
-  const texts = new Set(same.map(({ target }) => JSON.stringify(documentsOf(target))));
-  if (same.length !== 3 || texts.size !== 1) {
-    report('fixtures/upload-targets.json', [`${same.length} targets at Source Cooperative give ${texts.size} forms of the documents, not one`]);
+// A gateway in front of Source Cooperative gives the same bytes as a sourcecoop target for the same place, for each Thing.
+const gateways = goldenTargets.accepted.filter(({ target }) => target.public_endpoint === 'https://data.source.coop');
+if (gateways.length < 3) report('fixtures/upload-targets.json', [`${gateways.length} gateways in front of Source Cooperative, not 3 or more`]);
+for (const { name, target } of gateways) {
+  const [product, ...rest] = target.prefix.split('/');
+  const direct = { kind: 'sourcecoop', account: target.bucket, product, ...(rest.length > 0 ? { prefix: rest.join('/') } : {}) };
+  for (const thing of things) {
+    const [ours, theirs] = [target, direct].map((t) => documentsOf(t, thing));
+    if (!ours || JSON.stringify(ours) !== JSON.stringify(theirs)) {
+      report('fixtures/upload-targets.json', [`${name}, the documents of ${thing.dir} are not those of a sourcecoop target`]);
+    }
   }
 }
 for (const { name, target } of goldenTargets.refused) {
@@ -1739,6 +1744,18 @@ const brokenPortolan = {
     else entry.container = 'another-container';
   },
 };
+// The platform rule of a custom-s3 scheme. It is about the form only, so a store of another writer may have any host.
+const platforms = ['http://minio.local:9000', 'http://minio_1:9000', 'http://10.0.0.5', 'http://[2001:db8::1]:9000', 'https://S3.Example.com',
+  'https://réad.example.org', 'https://{bucket}.objects.example.org', 'https://{bucket}.{region}.example.com', 'https://s3.{region}.example.com'];
+const brokenPlatforms = ['https://user@s3.example.com', 'https://user:pass@s3.example.com', 'https://s3.example.com?x=1',
+  'https://s3.example.com#x', 'https://s3.example.com/', 'https://s3.example.com/bucket', 'https://s3.example.com\\bucket',
+  'https://s3.example .com', 'https://s3.example.com:', 'https://s3.example.com:port', 'https://s3.example.com:123456', 'https://:9000',
+  'https://', 's3://bucket', 's3.example.com'];
+for (const platform of platforms) {
+  const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target: targets['MinIO on the LAN'][0] } });
+  doc['storage:schemes'].upload.platform = platform;
+  report(osuFile, [...schemaErrors(profile, doc), ...shared.portolanErrors(doc)].map((e) => `the custom-s3 platform ${platform}, ${e}`));
+}
 for (const [file, collection] of collections.values()) {
   const mirror = !collection.providers.some((p) => p.roles.includes('producer') && p.roles.includes('host'));
   const cases = {
@@ -1753,9 +1770,7 @@ for (const [file, collection] of collections.values()) {
       : { 'a custom-s3 platform with a path': (doc) => {
         Object.assign(Object.values(doc['storage:schemes'])[0], { type: 'custom-s3', platform: 'https://s3.example.com/bucket' });
       } }),
-    ...Object.fromEntries(Object.entries({
-      user: 'https://user@s3.example.com', query: 'https://s3.example.com?x=1', fragment: 'https://s3.example.com#x',
-    }).map(([part, platform]) => [`a custom-s3 platform with a ${part}`, (doc) => {
+    ...Object.fromEntries(brokenPlatforms.map((platform) => [`the custom-s3 platform ${JSON.stringify(platform)}`, (doc) => {
       doc['storage:schemes'].other = { type: 'custom-s3', platform, bucket: 'another-bucket' };
     }])),
   };

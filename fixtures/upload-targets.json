@@ -68,6 +68,29 @@
       "https": "https://data.source.coop/my-org/air/dev/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/"
     },
     {
+      "name": "a gateway in front of Source Cooperative with a prefix of the product only",
+      "target": {
+        "kind": "s3",
+        "flavor": "generic",
+        "bucket": "my-org",
+        "endpoint": "https://upload.example.org",
+        "region": "us-west-2",
+        "prefix": "air",
+        "public_endpoint": "https://data.source.coop"
+      },
+      "partition_glob": "s3://my-org/air/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=*/month=*/day=*/*.parquet",
+      "storage_schemes": {
+        "upload": {
+          "type": "custom-s3",
+          "platform": "https://data.source.coop",
+          "bucket": "my-org",
+          "region": "us-west-2",
+          "title": "Source Cooperative"
+        }
+      },
+      "https": "https://data.source.coop/my-org/air/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/"
+    },
+    {
       "name": "a LAN store that people read through a public name with a port",
       "target": {
         "kind": "s3",
@@ -133,6 +156,28 @@
         }
       },
       "https": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbb.example/sensors/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/"
+    },
+    {
+      "name": "a public endpoint equal to the upload endpoint",
+      "target": {
+        "kind": "s3",
+        "flavor": "generic",
+        "bucket": "sensors",
+        "endpoint": "https://s3.example.org",
+        "region": "us-east-1",
+        "public_endpoint": "https://s3.example.org"
+      },
+      "partition_glob": "s3://sensors/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/year=*/month=*/day=*/*.parquet",
+      "storage_schemes": {
+        "upload": {
+          "type": "custom-s3",
+          "platform": "https://s3.example.org",
+          "bucket": "sensors",
+          "region": "us-east-1",
+          "title": "S3 compatible object storage"
+        }
+      },
+      "https": "https://s3.example.org/sensors/thing=3f2b9c1e-6a7d-4e58-9b1c-2d4f6a8e0c13/"
     },
     {
       "name": "no public endpoint, so the upload endpoint is the read address",
@@ -345,6 +390,17 @@
       }
     },
     {
+      "name": "a last label that starts with a digit",
+      "target": {
+        "kind": "s3",
+        "flavor": "generic",
+        "bucket": "sensors",
+        "endpoint": "https://upload.example.org",
+        "region": "us-east-1",
+        "public_endpoint": "https://read.example.1com"
+      }
+    },
+    {
       "name": "an empty label",
       "target": {
         "kind": "s3",
@@ -520,6 +576,29 @@
         "public_endpoint": [
           "https://read.example.org"
         ]
+      }
+    },
+    {
+      "name": "the public endpoint of Source Cooperative and no prefix, so no product",
+      "target": {
+        "kind": "s3",
+        "flavor": "generic",
+        "bucket": "my-org",
+        "endpoint": "https://upload.example.org",
+        "region": "us-west-2",
+        "public_endpoint": "https://data.source.coop"
+      }
+    },
+    {
+      "name": "the public endpoint of Source Cooperative and an empty prefix, so no product",
+      "target": {
+        "kind": "s3",
+        "flavor": "generic",
+        "bucket": "my-org",
+        "endpoint": "https://upload.example.org",
+        "region": "us-west-2",
+        "prefix": "",
+        "public_endpoint": "https://data.source.coop"
       }
     },
     {
