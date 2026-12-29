@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v0.2.0] - Not released yet
+## [v0.2.0] - 2026-12-29
 
 ### In short
 
@@ -53,7 +53,7 @@ Who has to change what
   unit, property and Parquet `field_id`, and lists the columns of each board, 38 on CoreS3, 16 on the two e-paper boards and
   50 on the Waveshare V2. `check-profile` and `npm run validate` hold every template to it. The bundled templates,
   footers, fixtures, golden files and examples have these columns. The rows of the CoreS3 and CrowPanel fixtures now have
-  every column of their board
+  every column of their board but `geometry`, which the builder makes from the cells.
   `npm run check-columns` compares the list with the one on `main` and refuses a changed name, id, type or unit
 - Footer `clock`, `sensors` and `health`, required. The clock anchor, the sensor models with their column prefix, and the board
   counters at file close. They replace columns that had one value for a whole file. A sensor `serial` is only one the owner entered
@@ -72,9 +72,10 @@ Who has to change what
 - `opensensor:primary` names the main metric column of a template or Collection, and a template MAY carry `opensensor:scales`
 - Property registry `registry/properties.json`, keyed by `opensensor:property` URI, with labels, definitions, group,
   default decimals and default scale for every property the bundled templates use
-- Scale registry `registry/scales.json` with the WHO 2021 PM2.5 and PM10 scales, and `json-schema/registry.json` for both registries
+- Scale registry `registry/scales.json` with the WHO 2021 PM2.5 and PM10 scales, and `json-schema/registry.json`
+  for the properties, scales, boards and columns
 - `classification:bitfields` on `{bitmask}` columns, with the SEN6x device status bits as the worked example
-- ELECROW CrowPanel e-paper template `crowpanel-epaper-telemetry-v1` with a SEN63C, and a fixed CrowPanel example Thing
+- ELECROW CrowPanel e-paper template `crowpanel-epaper-telemetry-v2` with a SEN63C, and a fixed CrowPanel example Thing
   whose owner config sets display hints
 - `check-profile` checks every template column against the registry, registry scales against their copies, and the new hints
 - Setup manifest in the template `firmware` block, as in firmware decision 0003. `setup` lists the wizard steps, `settings`
@@ -97,17 +98,17 @@ Who has to change what
   The cells are rebuilt from the boundary, so a large or many position geometry fails fast.
   The cell that holds a pole, and a union round it, pass as well.
   `--sha256` fails when no file is a template.
-- A Catalog child link href must be exactly `./thing=<uuid>/collection.json`, with the `./` and a lower case UUID.
+- A Catalog child link to a Thing must have an href of exactly `./thing=<uuid>/collection.json`, with the `./` and a lower case UUID.
   A catalog host that writes `thing=<uuid>/collection.json` without the `./` must change it, though both resolve to the same Collection
 - `CONTRIBUTING.md`, a step by step guide to adding a board or a sensor, from the slug to `npm test`
 - Property registry entries for air pressure (`hPa`) and nitrogen dioxide (`[ppb]`), with English and Arabic labels
-- Arabic for every `short_label` and for the `label` of each measurement a card shows, the particle counts among them.
-  Diagnostic and device labels stay English. The Arabic waits for a native speaker check
+- Arabic for each `short_label` and for the `label` of each measurement a card shows. The five particle number concentrations and
+  `typical_particle_size` have only English. Diagnostic and device labels stay English. The Arabic waits for a native speaker check
 - `check-profile` refuses a registry unit that is empty or holds anything but printable ASCII without spaces,
   such as `µg/m³` or `hPa ` with a trailing space
 - `npm run --silent canonical -- item <file.parquet>` reads a board data file with hyparquet and prints its canonical File Item,
   and `npm run --silent canonical -- compare` lists where two documents differ
-- `fixtures/golden/`, one Parquet data file per board with its expected Item, for firmware and mobile writer tests.
+- `fixtures/golden/`, one Parquet data file with its expected Item for each board but the ePaper-3.97, for firmware and mobile writer tests.
   `npm test` builds the Item of each committed file and compares it with the expected one.
   It does not rerun `scripts/make-golden.mjs`, so a change to `fixtures/` needs that script run and its diff committed
 - `ntp.` is a reserved config key prefix, beside `ble.`, `wifi.`, `lan.`, `location.`, `thing.`, `owner.` and `sensor.`
@@ -132,7 +133,7 @@ Who has to change what
   builds a Collection for seven upload targets and rejects broken Portolan documents.
   It also checks that each month Catalog links exactly the File Items on disk below it
 - Examples for a Source Cooperative target, an owner's own Amazon S3 bucket and an Azure Blob Storage target
-- Waveshare ESP32-S3-ePaper-3.97 template `waveshare-epaper-397-telemetry-v1` with a SEN63C, copied from firmware main,
+- Waveshare ESP32-S3-ePaper-3.97 template `waveshare-epaper-397-telemetry-v2` with a SEN63C,
   and its board in `registry/boards.json`
 - `docs/examples/query-by-property.sql`, a DuckDB example that reads one quantity across boards by its `opensensor:property`.
   `npm run check-query` compares its result with the statistics of the golden Items for every property
@@ -142,18 +143,19 @@ Who has to change what
   A published link is never removed because a listing misses its target. `--drop <uuid>` takes out the dead links of one Thing
 - A root Catalog MAY link other datasets beside its Things. `npm run validate` accepts such a child link when it is a relative
   path below the root, and still refuses a malformed `thing=` link
-- Property registry entries for the SEN63C and SPS30 on the Waveshare board, firmware PR #308. They are the PM0.5, PM1, PM2.5, PM4
+- Property registry entries for the SEN63C and SPS30 on the Waveshare board,
+  walkthru-earth/opensensor-space-firmware#308. They are the PM0.5, PM1, PM2.5, PM4
   and PM10 number concentrations in `{particles}/cm3`, `typical_particle_size` in `um` and `particle_sensor_device_status_flags`.
   Their labels are English only until a speaker has checked the Arabic, issue #28
-- The Waveshare SIM7670G golden file and its fixture hold all 88 columns of the board template, in the board's order.
-  The values are synthetic. The other golden files keep the columns they had
+- Each golden file holds every column of the board template, in the order of the board. These are 50 columns on the
+  Waveshare SIM7670G, 38 on the CoreS3 and 16 on the CrowPanel. The values are synthetic
 - `procedure` in the result of `docs/examples/query-by-property.sql`, so several sensors of one quantity on one board stay apart.
   `npm run check-query` proves it with the three PM2.5 sensors of the Waveshare SIM7670G. The query now runs on DuckDB 1.3.0 and newer
 
 ### Changed
 
 - The extension, profile, template, footer and registry schemas and every document that names them move to v0.2.0,
-  OD-2026-12-28-4. The four board templates have `template_version` `0.2.0`. Nothing else in them changes, so their dicts stay
+  OD-2026-12-28-4. The four board templates have `template_version` `0.2.0`.
 - A Collection can now be refused for the `region` of any `storage:schemes` entry. It is 1 to 32 lower case letters, digits and
   hyphens, the rule boards already hold. Before, the schema had no rule, and `targetOf` checked only the characters on Amazon S3.
   A generic target with another region gives no Collection, also behind a `public_endpoint`. An empty one is still no region.
@@ -175,35 +177,19 @@ Who has to change what
 - The PROFILE tells readers to look again for late files, up to the whole Thing each month, and to look for the `.parquet`,
   because a file with no location has no Item
 - A Thing AGENTS.md says how to find a file from the time
-- The four template copies move to the shared columns, OD-2026-12-22-2, dicts `66a8ddb5…` CoreS3, `af5cb12e…` Waveshare V2,
-  `4d346d34…` CrowPanel and `158c62c6…` ePaper-3.97, byte for byte from firmware commit `2c290185`. The footers, board registry
-  entries, fixtures, golden files and examples follow. The example query reads `pm25_ug_m3`, and `check-profile` no longer lets
-  the older templates pass
-- The CoreS3, CrowPanel and ePaper-3.97 template copies move to dicts `336d7e6c…`, `c0d0e077…` and `ebe7a1c2…`, byte for byte from
-  firmware commit `9f6c16ed`, the one their footers pin. Only the dictionary link and digest differ from the copies before.
-  The footers, board registry entries, examples and golden files follow
-- The definitions of `last_storage_write_time` and `last_storage_sync_time` say what every board stores, a duration in microseconds.
-  They said time since boot. The names and the unit stay
-- The Waveshare SIM7670G template copy moves to `waveshare-sim7670g-telemetry-v7`, dict `b872d333…`, with a SEN63C and an SPS30
-  beside the PMS5003T, firmware PR #308. Its first 62 columns are unchanged. Its footer, board registry entry, example Thing and
-  golden file follow
-- The CoreS3, Waveshare SIM7670G and CrowPanel template copies are refreshed byte for byte from firmware main
-  (firmware issue #184). The CoreS3 copy moves to dict `f4f81218…`. The footers, the board registry first templates,
-  `fixtures/golden/` and `examples/` are rebuilt to name them
+- The four board templates have the shared columns, OD-2026-12-22-2, with the dicts `66a8ddb5…` CoreS3, `af5cb12e…` Waveshare V2,
+  `4d346d34…` CrowPanel and `158c62c6…` ePaper-3.97. The copies here are byte for byte those of firmware commit
+  `d0b1ae8b018d7f68b57044978b5bea94c6fcad3b`, the one that the footers and the board registry name
+- The Waveshare SIM7670G template has a SEN63C and an SPS30 beside the PMS5003T, walkthru-earth/opensensor-space-firmware#308
 - The hourly query in a Thing AGENTS.md averages the main metric only where it passes its `opensensor:valid_when` gate
-- `registry/boards.json` `first_template` of the CoreS3, Waveshare SIM7670G and CrowPanel boards now points at the refreshed
-  copies instead of the registering templates. Copies are named `templates/<board>/<firmware.dict>.json` and every first template
-  needs a copy there, and the CrowPanel and SIM7670G bytes changed under the same dict, so the old copies cannot stay.
-  The CoreS3 dict moved, so its old copy could have stayed under its own name, and it is re-pointed too for one rule.
-  The old bytes stay in git history at their pinned commits and are identified by their SHA-256 (`desc`).
-  The `first_template` description in `json-schema/registry.json` says so
+- Template copies are named `templates/<board>/<firmware.dict>.json`, and every `first_template` of `registry/boards.json` needs
+  a copy there. The bytes of an older template stay in git history at their commit and are identified by their SHA-256, `desc`
 - The File Item `parent` link is `../catalog.json`, the month Catalog, instead of the Collection.
   Its data asset gains `title` and `description`, both required. The profile schema refuses any other `parent`
 - Footer `file.rotation_interval_s` is always 900
 - `itemLinkErrors` in `scripts/checks.mjs` holds the link rules that `itemErrors` runs after the schemas.
   The v0.1.0 schemas served on the web do not change. They refuse the new names
-- Differences since commit 204365f9, the last commit the firmware copied, for consumers that rebuild documents.
-  - File Item. Only the `parent` link and the data asset `title` and `description`, nothing else
+- For consumers that rebuild documents. The other entries here say what changes in the File Item
   - Thing Collection. `buildCollection` takes the owner `target` instead of `prefix`, and returns nothing for an invalid target
     or for a mirror with no https `source_url`. `partition:glob` and `storage:schemes` come from the target.
     `stac_extensions` adds Storage after Partition when the target has a scheme, and Portolan before the OpenSensor extension.
@@ -247,7 +233,7 @@ Who has to change what
   - `check-profile` compares only that footer with the Collection template link, so an older footer may name an older template
   - The Item `start_datetime` and `end_datetime` rule names the smallest and largest `event_time_utc_us`, as the Canonical form does
   - `buildItem` returns no Item when the file name HHMM is not the window of the earliest row,
-    or the footer rotation is not 600, 900, 1800 or 3600
+    or the footer rotation is not 900
   - The `geo` bbox check skips zero cells too, as the Item rules already did
   - An indexer takes the owner fields from the published Collection, since the owner config is not published
   - The no-Item list names a file outside its rotation window and a footer with no allowed window
