@@ -446,6 +446,7 @@ The v0.4.0 draft has the same rules and no published schema yet, so this profile
 | An `s3` glob has an `aws-s3` or `custom-s3` scheme whose `bucket` is the glob bucket, an `az` glob an `ms-azure` scheme whose `container` is the glob container | MUST |
 | The Storage extension v2.0.0 is listed exactly when `storage:schemes` is set | MUST |
 | The `platform` of every `custom-s3` scheme is `http://` or `https://`, a host and an optional port of 1 to 5 digits, with nothing after it, see [Platform](#platform) | MUST |
+| The `region` of every scheme that has one is 1 to 32 lower case letters, digits and hyphens | MUST |
 | Every File Item is linked by an `item` link of its month Catalog, and every `item` link names a File Item in the store | MUST |
 
 ### Upload targets
@@ -470,6 +471,10 @@ Source Cooperative serves objects path style at `https://data.source.coop/<accou
 and follows the bucket rule below.
 A `bucket` and a Source Cooperative `account` are 3 to 63 lower case letters, digits, dots and hyphens,
 starting and ending with a letter or digit. Google Cloud Storage also allows underscores, but this profile does not.
+A `region` is 1 to 32 lower case letters, digits and hyphens, such as `eu-west-1` or `auto`. Amazon S3 needs one.
+A generic target with no `region` or an empty one publishes none, unless its `public_endpoint` is
+`https://data.source.coop`, see [Public endpoint](#public-endpoint).
+Any other text is refused, also behind a `public_endpoint`.
 A store in virtual host style, an `endpoint` starting `{bucket}.`, is read in DuckDB with that endpoint less `{bucket}.`
 and `URL_STYLE 'vhost'`, since DuckDB puts the bucket in front itself.
 A target the board cannot map gives no Collection, and the board reports it at setup.

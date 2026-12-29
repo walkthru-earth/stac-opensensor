@@ -1706,7 +1706,19 @@ for (const { name, target } of gateways) {
   }
 }
 for (const { name, target } of goldenTargets.refused) {
-  mustFail('fixtures/upload-targets.json', `an upload target with ${name}`, [targetOf(target, goldenTargets.thing).error ?? ''], 'endpoint');
+  mustFail('fixtures/upload-targets.json', `an upload target with ${name}`, [targetOf(target, goldenTargets.thing).error ?? ''],
+    name.startsWith('a region') ? 'region' : 'endpoint');
+}
+// A region that is no text never reaches a board, so it is not in the golden file. An empty one is no region.
+for (const region of [null, 1, ['us-east-1']]) {
+  for (const what of ['Cloudflare R2', 'Amazon S3']) {
+    mustFail('scripts/canonical.mjs', `a ${what} target with the region ${JSON.stringify(region)}`,
+      [targetOf({ ...targets[what][0], region }, goldenTargets.thing).error ?? ''], 'region');
+  }
+}
+{
+  const scheme = targetOf({ ...targets['Cloudflare R2'][0], region: '' }, goldenTargets.thing).schemes?.upload;
+  if (!scheme || 'region' in scheme) report('scripts/canonical.mjs', ['a generic target with an empty region does not give a scheme with no region']);
 }
 
 const brokenOwners = {
@@ -1792,6 +1804,17 @@ for (const platform of platforms) {
   const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target: targets['MinIO on the LAN'][0] } });
   doc['storage:schemes'].upload.platform = platform;
   report(osuFile, [...schemaErrors(profile, doc), ...shared.portolanErrors(doc)].map((e) => `the custom-s3 platform ${platform}, ${e}`));
+}
+// The region rule holds for every scheme of a Collection, whoever wrote it.
+for (const [what, region, ok] of [['of 32 bytes', 'a'.repeat(32), true], ['auto', 'auto', true], ['of 33 bytes', 'a'.repeat(33)], ['that is empty', ''],
+  ['in capitals', 'RegionOne'], ['with a quote', "us-east-1'"], ['with a line break at the end', 'us-east-1\n'], ['that is a number', 1]]) {
+  for (const name of ['Cloudflare R2', 'Amazon S3', 'Source Cooperative']) {
+    const doc = rebuildThing({ ...osu, owner: { ...osu.owner, target: targets[name][0] } });
+    doc['storage:schemes'].upload.region = region;
+    const errors = [...schemaErrors(profile, doc), ...shared.portolanErrors(doc)];
+    if (ok) report(osuFile, errors.map((e) => `a ${name} scheme with a region ${what}, ${e}`));
+    else mustFail(osuFile, `a ${name} scheme with a region ${what}`, errors, 'region');
+  }
 }
 for (const [what, change] of Object.entries({
   'Walkthru.Earth as the host of files at source.coop': { name: 'Walkthru.Earth', url: 'https://walkthru.earth' },
