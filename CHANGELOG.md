@@ -23,6 +23,7 @@ What breaks
 - The File Item links its month Catalog as its `parent`, and it must have the boot id, the row range and the file counter
 - The Thing Collection is a Portolan catalog object. It needs a README.md, an AGENTS.md, a thumbnail and one host
 - The owner config has a `target` in place of a `prefix`
+- The Collection license is `CC-BY-4.0`, a file window is 900 seconds, and a scale must have a `period`
 
 Who has to change what
 
@@ -35,7 +36,7 @@ Who has to change what
 ### Added
 
 - `npm run set-version` moves the shared version in every place that names it and rebuilds the examples and golden files.
-  `check-profile` fails when one place names another version. Footers, templates, Items and Collections of the minor before
+  `check-profile` fails when one of these places names another version. Footers, templates, Items and Collections of the minor before
   and after are broken cases now
 - `npm run take-templates` copies the board templates of a firmware commit byte for byte and pins that commit
   in `registry/boards.json` and the footers
