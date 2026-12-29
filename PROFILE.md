@@ -3,10 +3,10 @@
 | Item | Value |
 | --- | --- |
 | Title | OpenSensor Thing Profile |
-| Profile schema | <https://walkthru-earth.github.io/stac-opensensor/v0.1.0/profile.json> |
-| Template schema | <https://walkthru-earth.github.io/stac-opensensor/v0.1.0/template.json> |
-| Footer schema | <https://walkthru-earth.github.io/stac-opensensor/v0.1.0/footer.json> |
-| Version | 0.1.0 |
+| Profile schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/profile.json> |
+| Template schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/template.json> |
+| Footer schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/footer.json> |
+| Version | 0.2.0 |
 
 The [extension](README.md) defines fields. This profile fixes how a whole catalog of Things uses them,
 so any client can read any Thing without guessing.
@@ -25,7 +25,7 @@ STAC validators then check the profile like any other extension.
 
 ## Versioning
 
-The extension schema, the profile schema, the template schema and the footer share one version, now 0.1.0.
+The extension schema, the profile schema, the template schema and the footer share one version, now 0.2.0.
 The template carries it as `template_version` and the footer as `version`.
 While the version is 0.x, a minor bump is a breaking change.
 Readers compare the major and minor parts and refuse a pair they do not know. A patch bump never breaks a reader.
@@ -949,7 +949,7 @@ A file stands alone, so a writer can build its Thing Collection and Item from th
 
 | Field | Type | Description |
 | --- | --- | --- |
-| version | string | **REQUIRED**. The shared version, `0.1.` then the patch, such as `"0.1.0"`, see [Versioning](#versioning) |
+| version | string | **REQUIRED**. The shared version, `0.2.` then the patch, such as `"0.2.0"`, see [Versioning](#versioning) |
 | thing | object | **REQUIRED**. `id` (the Thing UUID), `device_id`, `board` (the slug used in template paths), `mobility` (`fixed` or `moving`), and optional `deployment_id` |
 | firmware | object | **REQUIRED**. `version`, `schema` and `boot_id` (32 hex characters) |
 | dictionary | object | **REQUIRED**. `sha256` equals `firmware.dict` in the template, plus optional `version` and `uri` |
@@ -1009,7 +1009,7 @@ Firmware and app docs cite this profile by its full 40 character commit.
 | Field | Type | Description |
 | --- | --- | --- |
 | type | `"OpenSensorTemplate"` | **REQUIRED** |
-| template_version | string | **REQUIRED**. `0.1.` then the patch, such as `"0.1.0"` |
+| template_version | string | **REQUIRED**. `0.2.` then the patch, such as `"0.2.0"` |
 | id | string | **REQUIRED**. Firmware schema name, such as `cores3-telemetry-v7` |
 | title | string | Board and sensor names |
 | keywords | \[string] | Search terms, copied to the Collection |

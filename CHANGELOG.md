@@ -7,10 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Breaking. The version stays v0.1.0 and every URL keeps `/v0.1.0/`, per OD-2026-12-17-2.
-The next minor version ships together with regenerated firmware templates.
+## [v0.2.0] - Not released yet
+
+### In short
+
+This version breaks v0.1.0. A board, an app and a checker of one version refuse the documents of the other.
+The v0.1.0 schemas stay at their address and do not change.
+
+What breaks
+
+- Every document names `/v0.2.0/` in its schema URLs, and the footer and the board template say `0.2.0`
+- A data file is named by its UTC window start, `data_1300.parquet`, and no longer by its boot
+- All boards share one list of columns. Many old columns are gone, and PM2.5 is `pm25_ug_m3` everywhere
+- The footer must have `clock`, `sensors`, `health` and `file.counter`
+- The File Item links its month Catalog as its `parent`, and it must have the boot id, the row range and the file counter
+- The Thing Collection is a Portolan catalog object. It needs a README.md, an AGENTS.md, a thumbnail and one host
+- The owner config has a `target` in place of a `prefix`
+- The Collection license is `CC-BY-4.0`, a file window is 900 seconds, and a scale must have a `period`
+
+Who has to change what
+
+- **Sensor owners** need new firmware on the board. Files that are in a store already keep their old form
+- **Firmware** makes the four board templates again and writes the new version in the footer, File Item and Collection
+- **The app** writes and accepts the new version, and takes the new templates and registries
+- **The validator and the registry** move their pin of this repository and the address of the schemas
+- **People who read the data** use the new column names, and drop repeated rows by Thing, `boot_id` and `sequence`
 
 ### Added
+
+- `npm run set-version` moves the shared version in every place that names it and rebuilds the examples and golden files.
+  `check-profile` fails when one of these places names another version. Footers, templates, Items and Collections of the minor before
+  and after are broken cases now
+- `npm run take-templates` copies the board templates of a firmware commit byte for byte and pins that commit
+  in `registry/boards.json` and the footers
+- The publish workflow runs `npm run check-remote` before it publishes, so no release names a template that its firmware commit
+  does not serve
 
 - `public_endpoint` on a generic S3 upload target, the https address people read at when the board uploads to another one,
   such as a gateway. It is the `platform` of `storage:schemes` and of every read address in README.md and AGENTS.md.
@@ -121,6 +152,8 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Changed
 
+- The extension, profile, template, footer and registry schemas and every document that names them move to v0.2.0,
+  OD-2026-12-28-4. The four board templates have `template_version` `0.2.0`. Nothing else in them changes, so their dicts stay
 - A Collection can now be refused for the `region` of any `storage:schemes` entry. It is 1 to 32 lower case letters, digits and
   hyphens, the rule boards already hold. Before, the schema had no rule, and `targetOf` checked only the characters on Amazon S3.
   A generic target with another region gives no Collection, also behind a `public_endpoint`. An empty one is still no region.
@@ -168,8 +201,7 @@ The next minor version ships together with regenerated firmware templates.
   Its data asset gains `title` and `description`, both required. The profile schema refuses any other `parent`
 - Footer `file.rotation_interval_s` is always 900
 - `itemLinkErrors` in `scripts/checks.mjs` holds the link rules that `itemErrors` runs after the schemas.
-  The extension and profile URLs stay `/v0.1.0/`, because a v0.2.0 would move every firmware board template.
-  The v0.1.0 schemas served on the web do not change. They refuse the new names until the next release
+  The v0.1.0 schemas served on the web do not change. They refuse the new names
 - Differences since commit 204365f9, the last commit the firmware copied, for consumers that rebuild documents.
   - File Item. Only the `parent` link and the data asset `title` and `description`, nothing else
   - Thing Collection. `buildCollection` takes the owner `target` instead of `prefix`, and returns nothing for an invalid target
@@ -261,5 +293,6 @@ It was replaced by this release before any outside use, so nothing published und
 - Templates are fetched from any immutable URL and readers check their SHA-256
 - Property URIs are board neutral. The local fallback is `urn:walkthru-earth:property:<quantity>`
 
-[Unreleased]: <https://github.com/walkthru-earth/stac-opensensor/compare/v0.1.0...HEAD>
+[Unreleased]: <https://github.com/walkthru-earth/stac-opensensor/compare/v0.2.0...HEAD>
+[v0.2.0]: <https://github.com/walkthru-earth/stac-opensensor/tree/v0.2.0>
 [v0.1.0]: <https://github.com/walkthru-earth/stac-opensensor/tree/v0.1.0>

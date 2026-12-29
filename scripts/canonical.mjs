@@ -5,7 +5,7 @@ import { cellsToMultiPolygon, getResolution, isValidCell } from 'h3-js';
 
 export const RESOLUTION = 8;
 export const TOLERANCE = 1e-9;
-const BASE = 'https://walkthru-earth.github.io/stac-opensensor/v0.1.0/';
+const BASE = 'https://walkthru-earth.github.io/stac-opensensor/v0.2.0/';
 export const EXT = {
   table: 'https://stac-extensions.github.io/table/v1.3.0/schema.json',
   cf: 'https://stac-extensions.github.io/cf/v1.0.0/schema.json',

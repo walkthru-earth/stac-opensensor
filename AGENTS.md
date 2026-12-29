@@ -4,7 +4,8 @@ The OpenSensor STAC extension and the Thing profile. This repo is the contract t
 ([opensensor-space-firmware](https://github.com/walkthru-earth/opensensor-space-firmware)), the mobile app
 ([opensensor-space-mobile](https://github.com/walkthru-earth/opensensor-space-mobile)) and the catalog host share.
 It holds JSON Schemas, worked examples and the checks that prove them. The only job that runs on real stores is the catalog host job.
-Both consumers pin tag `v0.1.0` at commit `83787768cc8451109d48a03d4ef5493ffcd403dd`.
+Firmware, app, [validator](https://github.com/walkthru-earth/opensensor-validator) and
+[registry](https://github.com/walkthru-earth/opensensor-registry) each pin a commit of this repo.
 Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisions.md) for why they hold.
 
 ## Layout
@@ -31,6 +32,8 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [scripts/parquet.mjs](scripts/parquet.mjs) | Reads a data file into the rows, footer and file facts the builder takes |
 | [scripts/canonical-cli.mjs](scripts/canonical-cli.mjs) | `npm run canonical`, the builder as a command for other repos' CI |
 | [scripts/make-golden.mjs](scripts/make-golden.mjs) | Writes `fixtures/golden/` from `fixtures/`. Run it only to change the set |
+| [scripts/set-version.mjs](scripts/set-version.mjs) | `npm run set-version`, moves the shared version in every place that names it |
+| [scripts/take-templates.mjs](scripts/take-templates.mjs) | `npm run take-templates`, copies and pins the board templates of a firmware commit |
 | [scripts/checks.mjs](scripts/checks.mjs) | Single document checks, shared by the profile check and the validator |
 | [scripts/check-profile.mjs](scripts/check-profile.mjs) | Cross document checks and the broken cases that must fail |
 | [scripts/check-live-schemas.mjs](scripts/check-live-schemas.mjs) | Checks that each `$id` URL serves the bytes of its repo file |
@@ -48,22 +51,18 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 - On `main` nothing is frozen. Since 2026-10-26 the owner rule is no back-compat, with firmware and mobile moving in lockstep.
   Schemas, templates, footers, fixtures and examples MAY change on `main` while their `$id` still names the last release.
   Every such change gets an entry under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) and ships as the next version,
-  whose release moves every URL listed below. Firmware and the app copy these files byte for byte, so they pin a tag.
+  whose release moves every URL. Firmware and the app copy these files byte for byte, so they pin a commit.
 - The extension, profile, template and footer share one version. While it is 0.x a minor bump is breaking.
-- A version bump moves all of these together.
-  - URLs. Every `$id` and `const` in `json-schema/`, the `--schemaMap` URLs in [package.json](package.json),
-    `BASE` in [scripts/canonical.mjs](scripts/canonical.mjs), `base` in [scripts/checks.mjs](scripts/checks.mjs),
-    the examples' `stac_extensions`, the `$schema` of every file in `registry/`,
-    the Identifier row of [README.md](README.md) and the schema rows of [PROFILE.md](PROFILE.md).
-  - Bare strings. `version` in `package.json`, the PROFILE Version row and "now 0.1.0" under Versioning, the footer
-    `version` in `footers/` and `template_version` in `templates/`. The firmware generator sets `template_version`,
-    so a minor bump needs new firmware templates first.
-  - Patterns. `^0\\.1\\.[0-9]+$` in `json-schema/template.json` and `json-schema/footer.json`, and the PROFILE text
-    "`0.1.` then the patch".
-  - Test cases. In `check-profile.mjs` the broken footer `version 0.2.0` and the accepted patch `0.1.7`.
-    After a minor bump to 0.2 the broken case would pass, so move both.
-  - Search with `grep -rnF 0.1. --exclude-dir=node_modules --exclude=package-lock.json .` for URLs and bare strings,
-    and `grep -rnF '^0' json-schema` for the patterns.
+- `npm run set-version -- <version>` moves the version. The list of places is in
+  [scripts/set-version.mjs](scripts/set-version.mjs) and nowhere else. `check-profile` fails when a place names another version,
+  and its test cases follow the version by themselves. A new file that names the version goes in that list.
+- A new minor version needs firmware templates of that version, since the firmware generator sets `template_version`.
+  The firmware needs the schemas of this repo first, so the order is
+  1. `npm run set-version` here. `npm run take-templates -- <checkout> --pending` takes templates whose firmware commit does not exist
+     yet. It pins the commit `000…0`, and `npm run check-remote` fails until step 3.
+  2. The firmware pins that commit of this repo, generates its templates and pushes them.
+  3. `npm run take-templates -- <firmware checkout>` here pins the firmware commit.
+  4. Firmware, app, validator and registry move their pins to the commit of step 3.
 - Every `$id` keeps the `walkthru-earth.github.io` host even though it redirects to `walkthru.earth`.
 - Release steps are in [README.md](README.md#releasing). Do not tag or publish without the owner.
 
@@ -121,14 +120,12 @@ See [PROFILE.md](PROFILE.md#writers).
   pinned firmware commit that a file's footer names. Keep the older copy too only while files in a public store still name it.
 - The copies here are named by `<firmware.dict>`, as in the firmware. A catalog mirror in PROFILE is named by the
   template SHA-256 instead. `check-profile` enforces the dict name, so never rename these files.
-- The firmware repo vendors the four schemas in `tools/stac_opensensor/v0.1.0/`, and `PROFILE.md` and
-  `footers/m5stack-cores3.json` in `tools/stac_opensensor/`, all at `83787768`. Its contract tests validate board
-  templates and footers against them. A version bump there renames the folder and moves the paths that name it,
-  in `tools/board_template.py`, `tools/footer_contract.py`, `tools/plugin_contract.py` and the `$ref` URLs in
-  `docs/shared/plugins/README.md`.
+- The firmware repo vendors the schemas in `tools/stac_opensensor/v<version>/`, and `PROFILE.md`, the registries and
+  a footer beside it. `tools/contract_copies.json` there names the commit and every copied file, and
+  `tools/update_contract_copies.py` renews them. A version bump there renames the folder and moves the paths that name it.
 - The mobile app copies the schemas, example Items, footers and rows into
   `core/stac/src/commonTest/fixtures/stac-opensensor`, and its tests compare its Item builder with these examples.
-- So any contract change needs matching firmware and mobile PRs that move their pins to the new release.
+- So any contract change needs matching firmware and mobile PRs that move their pins.
   Record cross repo decisions in [docs/decisions.md](docs/decisions.md), newest at the top of the Owner decisions table.
 
 ## Validate locally
