@@ -53,7 +53,7 @@ Who has to change what
   unit, property and Parquet `field_id`, and lists the columns of each board, 38 on CoreS3, 16 on the two e-paper boards and
   50 on the Waveshare V2. `check-profile` and `npm run validate` hold every template to it. The bundled templates,
   footers, fixtures, golden files and examples have these columns. The rows of the CoreS3 and CrowPanel fixtures now have
-  every column of their board
+  every column of their board but `geometry`, which the builder makes from the cells.
   `npm run check-columns` compares the list with the one on `main` and refuses a changed name, id, type or unit
 - Footer `clock`, `sensors` and `health`, required. The clock anchor, the sensor models with their column prefix, and the board
   counters at file close. They replace columns that had one value for a whole file. A sensor `serial` is only one the owner entered
@@ -72,7 +72,8 @@ Who has to change what
 - `opensensor:primary` names the main metric column of a template or Collection, and a template MAY carry `opensensor:scales`
 - Property registry `registry/properties.json`, keyed by `opensensor:property` URI, with labels, definitions, group,
   default decimals and default scale for every property the bundled templates use
-- Scale registry `registry/scales.json` with the WHO 2021 PM2.5 and PM10 scales, and `json-schema/registry.json` for both registries
+- Scale registry `registry/scales.json` with the WHO 2021 PM2.5 and PM10 scales, and `json-schema/registry.json`
+  for the properties, scales, boards and columns
 - `classification:bitfields` on `{bitmask}` columns, with the SEN6x device status bits as the worked example
 - ELECROW CrowPanel e-paper template `crowpanel-epaper-telemetry-v2` with a SEN63C, and a fixed CrowPanel example Thing
   whose owner config sets display hints
@@ -97,17 +98,17 @@ Who has to change what
   The cells are rebuilt from the boundary, so a large or many position geometry fails fast.
   The cell that holds a pole, and a union round it, pass as well.
   `--sha256` fails when no file is a template.
-- A Catalog child link href must be exactly `./thing=<uuid>/collection.json`, with the `./` and a lower case UUID.
+- A Catalog child link to a Thing must have an href of exactly `./thing=<uuid>/collection.json`, with the `./` and a lower case UUID.
   A catalog host that writes `thing=<uuid>/collection.json` without the `./` must change it, though both resolve to the same Collection
 - `CONTRIBUTING.md`, a step by step guide to adding a board or a sensor, from the slug to `npm test`
 - Property registry entries for air pressure (`hPa`) and nitrogen dioxide (`[ppb]`), with English and Arabic labels
-- Arabic for every `short_label` and for the `label` of each measurement a card shows, the particle counts among them.
-  Diagnostic and device labels stay English. The Arabic waits for a native speaker check
+- Arabic for each `short_label` and for the `label` of each measurement a card shows. The five particle number concentrations and
+  `typical_particle_size` have only English. Diagnostic and device labels stay English. The Arabic waits for a native speaker check
 - `check-profile` refuses a registry unit that is empty or holds anything but printable ASCII without spaces,
   such as `µg/m³` or `hPa ` with a trailing space
 - `npm run --silent canonical -- item <file.parquet>` reads a board data file with hyparquet and prints its canonical File Item,
   and `npm run --silent canonical -- compare` lists where two documents differ
-- `fixtures/golden/`, one Parquet data file per board with its expected Item, for firmware and mobile writer tests.
+- `fixtures/golden/`, one Parquet data file with its expected Item for each board but the ePaper-3.97, for firmware and mobile writer tests.
   `npm test` builds the Item of each committed file and compares it with the expected one.
   It does not rerun `scripts/make-golden.mjs`, so a change to `fixtures/` needs that script run and its diff committed
 - `ntp.` is a reserved config key prefix, beside `ble.`, `wifi.`, `lan.`, `location.`, `thing.`, `owner.` and `sensor.`
@@ -146,7 +147,7 @@ Who has to change what
   walkthru-earth/opensensor-space-firmware#308. They are the PM0.5, PM1, PM2.5, PM4
   and PM10 number concentrations in `{particles}/cm3`, `typical_particle_size` in `um` and `particle_sensor_device_status_flags`.
   Their labels are English only until a speaker has checked the Arabic, issue #28
-- Each golden file and its fixture hold every column of the board template, in the order of the board. These are 50 columns on the
+- Each golden file holds every column of the board template, in the order of the board. These are 50 columns on the
   Waveshare SIM7670G, 38 on the CoreS3 and 16 on the CrowPanel. The values are synthetic
 - `procedure` in the result of `docs/examples/query-by-property.sql`, so several sensors of one quantity on one board stay apart.
   `npm run check-query` proves it with the three PM2.5 sensors of the Waveshare SIM7670G. The query now runs on DuckDB 1.3.0 and newer
