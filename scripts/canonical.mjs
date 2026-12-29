@@ -241,6 +241,9 @@ export const buildItem = ({ file, rows, footer, template }) => {
 // kind s3 with flavor aws, generic or gcs, sourcecoop, or azure_sas. No secret is ever part of the target.
 export const SOURCE_COOP = { platform: 'https://data.source.coop', region: 'us-west-2' };
 const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+// The rule of profile.json for the region of a scheme, and region_ok of the firmware.
+const REGION = /^[a-z0-9-]{1,32}$/;
+const isRegion = (value) => typeof value === 'string' && REGION.test(value);
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const ENDPOINT = /^https?:\/\/(\{bucket\}\.)?[a-z0-9.-]+(:[0-9]{1,5})?$/;
 // The address people read a generic store at when the board uploads to another one, such as a gateway. The host is a DNS
@@ -272,8 +275,8 @@ export const targetOf = (target, thing) => {
     }
   }
   if (kind === 's3' && flavor === 'aws') {
-    if (!BUCKET.test(target.bucket ?? '') || !/^[a-z0-9-]+$/.test(target.region ?? '')) {
-      return { error: 'an aws target needs a bucket and a region' };
+    if (!BUCKET.test(target.bucket ?? '') || !isRegion(target.region)) {
+      return { error: 'an aws target needs a bucket and a region of 1 to 32 lower case letters, digits and hyphens' };
     }
     return {
       glob: `s3://${target.bucket}/${tail}`,
@@ -284,6 +287,10 @@ export const targetOf = (target, thing) => {
   if (kind === 's3' && flavor === 'generic') {
     if (!BUCKET.test(target.bucket ?? '') || !ENDPOINT.test(target.endpoint ?? '')) {
       return { error: 'a generic S3 target needs a bucket and an http or https endpoint with no path' };
+    }
+    // An empty region is no region, as on the board.
+    if (target.region !== undefined && target.region !== '' && !isRegion(target.region)) {
+      return { error: 'the region of a generic S3 target is not 1 to 32 lower case letters, digits and hyphens' };
     }
     // The first segment of the prefix is the product. With no prefix thing=<uuid> would be the product.
     if ((target.public_endpoint ?? target.endpoint) === SOURCE_COOP.platform && prefix === '') {
