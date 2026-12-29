@@ -121,6 +121,10 @@ The next minor version ships together with regenerated firmware templates.
 
 ### Changed
 
+- A Collection can now be refused for the `region` of any `storage:schemes` entry. It is 1 to 32 lower case letters, digits and
+  hyphens, the rule boards already hold. Before, the schema had no rule, and `targetOf` checked only the characters on Amazon S3.
+  A generic target with another region gives no Collection, also behind a `public_endpoint`. An empty one is still no region.
+  `fixtures/upload-targets.json` has 1 more accepted and 10 more refused targets. No example and no board target changes
 - The `host` provider of a Thing whose files are at source.coop is `Source Cooperative`, with the page of the product as its `url`,
   and no longer Walkthru.Earth, OD-2026-12-28-3. PROFILE.md says what a host is. The owner config, the Collection and the README.md
   of the CoreS3 example change. No schema and no builder changes
