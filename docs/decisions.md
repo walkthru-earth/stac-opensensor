@@ -1,11 +1,12 @@
 # Decisions
 
 This file is the decision register for the OpenSensor spec.
-It lists what was decided, what was replaced and what is still open, as of 2026-12-29.
+It lists what was decided, what was replaced and what is still open, as of 2026-12-30.
 New decisions go at the top of the first table.
 
 These sources feed it.
 
+- The owner decisions of 2026-12-30, id `OD-2026-12-30-1`.
 - The owner decisions of 2026-12-28, ids `OD-2026-12-28-1` to `OD-2026-12-28-4`.
 - The owner decisions of 2026-12-22, ids `OD-2026-12-22-1` and `OD-2026-12-22-2`.
 - The owner decisions of 2026-12-17, ids `OD-2026-12-17-1` and `OD-2026-12-17-2`.
@@ -32,7 +33,7 @@ Status words mean the following.
 
 | Id | Decision | Status |
 | --- | --- | --- |
-| OD-2026-12-30-1 | Every change of the cell of a fixed Thing counts as a move, and nothing marks a corrected setting. A board that was moved shows the place it is at now. The places and their times come from the File Items, each has `grid:code` and its times, so no document gets a new field. A list written by the board was not taken. The published schemas refuse a new `opensensor:` field, so it needs a new version, and a board does not learn that files were deleted in the store, so it would keep the place of an old home. More boxes in `extent.spatial` have no order and no time. Whether a public page shows the dated places, or only the present one, is still open with the owner. See [Location](../PROFILE.md#location). | decided |
+| OD-2026-12-30-1 | Every change of the cell of a fixed Thing counts as a move, and nothing marks a corrected setting. A board that was moved shows the place it is at now. The places and their times come from the File Items, each has `grid:code` and its times, so no document gets a new field. A list written by the board was not taken. The published schemas refuse a new `opensensor:` field, so it needs a new version, and a board does not learn that files were deleted in the store, so it would keep the place of an old home. More boxes in `extent.spatial` have no order and no time. Whether a public page shows the dated places, or only the present one, is still open with the owner. See [Location](../PROFILE.md#location). | decided, the public view is open |
 
 ## Owner decisions of 2026-12-28
 

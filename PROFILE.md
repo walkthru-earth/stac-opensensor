@@ -889,16 +889,19 @@ The Collection extent then covers every published cell.
 Rows of the old cell stay in the old files unless the owner deletes those files.
 
 The Collection does not say which cell is the present one, its File Items do.
-A reader that wants the places of a fixed Thing takes them from there, with no field of their own.
+A reader that wants the places of a Thing whose Collection says `fixed` takes them from there, with no field of their own.
 
-1. Sort the File Items by `start_datetime`, then by `end_datetime`, both compared as instants and not as text.
+1. Sort the File Items by `start_datetime`, then by `end_datetime`, both compared as instants and not as text,
+   then by `id` in byte order.
 2. Join neighbours with the same `grid:code`. Each group is one stay, from its first `start_datetime` to its latest `end_datetime`.
    An Item with no `grid:code`, from a time when the Thing was moving, ends a stay and is no stay itself.
 3. The last stay is the present place, as far as files are published. A return to an old cell is a new stay.
 
 Every change of the cell counts as a move, also when the owner only corrects the setting.
-The middle of the Collection extent is not the present place, since the extent covers every cell and never shrinks.
-A stay whose files are deleted is gone with them.
+Once a Thing was moved, the middle of its Collection extent is not the present place, since the extent never shrinks.
+A stay is gone when its File Items are deleted. Deleting only the data files leaves it.
+When a Thing was at A, then B, then A, and the Items of B are deleted, the two stays at A join and also cover the time at B.
+The order is as good as the clock of the board. After a clock was set back, the last stay can be the old place until the times catch up.
 
 A moving Thing writes the cell of each fix, so one file can hold many cells.
 Its Item `bbox` is the box of the cell union, and the Collection extent is the union of the Item boxes.
