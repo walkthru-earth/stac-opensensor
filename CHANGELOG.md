@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- How a reader finds the present place and the earlier places of a fixed Thing from its File Items, OD-2026-12-30-1.
+  No schema, template or document changes.
+
 ## [v0.2.0] - 2026-12-29
 
 ### In short

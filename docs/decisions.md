@@ -28,6 +28,12 @@ Status words mean the following.
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
 
+## Owner decisions of 2026-12-30
+
+| Id | Decision | Status |
+| --- | --- | --- |
+| OD-2026-12-30-1 | Every change of the cell of a fixed Thing counts as a move, and nothing marks a corrected setting. A board that was moved shows the place it is at now. The places and their times come from the File Items, each has `grid:code` and its times, so no document gets a new field. A list written by the board was not taken. The published schemas refuse a new `opensensor:` field, so it needs a new version, and a board does not learn that files were deleted in the store, so it would keep the place of an old home. More boxes in `extent.spatial` have no order and no time. Whether a public page shows the dated places, or only the present one, is still open with the owner. See [Location](../PROFILE.md#location). | decided |
+
 ## Owner decisions of 2026-12-28
 
 | Id | Decision | Status |
@@ -170,6 +176,7 @@ These rows were rebuilt from issues and decision records, not from the bridge. T
 
 | Question | Source | Owner |
 | --- | --- | --- |
+| Does a public page show the dated places of a fixed Thing, or only the present one | OD-2026-12-30-1 | owner |
 | Does a hosted Thing with no page of its own link the registry as its source | OD-2026-12-28-1 | owner |
 | The phone as a template owner, with an optional `firmware` block in the template | stac issue #5 | spec |
 | Where calibration offsets and `calibration_id` values live | stac issue #2 | spec |
