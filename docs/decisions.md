@@ -34,7 +34,7 @@ Status words mean the following.
 
 | Id | Decision | Status |
 | --- | --- | --- |
-| OD-2026-12-31-1 | A public page shows only the present place of a fixed Thing. An earlier place can show where someone used to live. A timeline of the places can come later, as [registry issue 55](https://github.com/walkthru-earth/opensensor-registry/issues/55). This is about pages, not about the files. The File Items stay public and keep the `grid:code` of their time. It answers the open part of OD-2026-12-30-1. | decided |
+| OD-2026-12-31-1 | A public page shows only the present place of a fixed Thing. An earlier place can show where someone used to live. A timeline of the places can come later, as [registry issue 55](https://github.com/walkthru-earth/opensensor-registry/issues/55). This is about pages, not about the files. The File Items stay public, unless the owner deletes them, and keep the `grid:code` of their time. It answers the open part of OD-2026-12-30-1. | decided |
 
 ## Owner decisions of 2026-12-30
 
