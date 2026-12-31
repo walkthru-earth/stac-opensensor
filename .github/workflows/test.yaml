@@ -6,7 +6,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # A pull request also triggers a push run. macOS runners are scarce, so only one of the two asks for one.
+        os: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+          && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
