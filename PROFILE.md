@@ -537,8 +537,8 @@ and targets that MUST be refused, for the tests of the board and the app.
 #### Refused files
 
 A store can have rules about what is in a file. A hosted place can refuse the files of a moving Thing, or a file with a date
-in the future. Such a file never gets in, and a board that waits for it sends nothing after it.
-So there is one answer that says "never this file, go on with the next one". It is an S3 error answer.
+in the future. A board that waits for such a file sends nothing after it.
+So there is one answer that says "not this file, go on with the next one". It is an S3 error answer.
 
 ```text
 HTTP/1.1 400 Bad Request
@@ -555,10 +555,12 @@ What a store means by it
 | Rule | Level |
 | --- | --- |
 | It answers this only for a data file `data_HHMM.parquet` or a File Item `data_HHMM.json`, with or without a number | MUST |
-| It answers this only when it never accepts these bytes under this name, because of what is in the file or its date | MUST |
-| It answers this only after it accepted the key and the signature. When it judges the bytes, their SHA-256 matched first | MUST |
-| It uses another code for a key, a setting, a license, a public address, a limit, a damaged transfer or a fault of its own | MUST |
-| It refuses the data file already and not only its Item, when the reason can be read from the data file | SHOULD |
+| It answers this only when it will not take these bytes under this name as its rules stand, because of the mobility, the content, the size or the date of the file | MUST |
+| It answers this only after it accepted the key and the signature. When it judges what is in the file, the SHA-256 matched first | MUST |
+| It never answers this for a date less than one day ahead of its own clock. The date is the window start in the file name | MUST |
+| It judges the mobility and the date on the data file. When it took the data file, it does not refuse the Item with this code because of them | MUST |
+| It answers 503 when it cannot read its own rules or permissions | MUST |
+| It uses another code for a key, a setting of the target, a license, a public address, too many requests, a damaged transfer or a fault of its own | MUST |
 | `Message` says the reason in words for a person | SHOULD |
 
 What a board does with it
@@ -566,22 +568,27 @@ What a board does with it
 | Rule | Level |
 | --- | --- |
 | It steps over this one file and goes on with the next one, with no wait and no stop | MUST |
-| It writes the file down in its upload ledger as refused, and does not offer it to the same store again | MUST |
+| It writes the file down in its upload ledger as refused, and does not offer it to the same store again by itself | MUST |
+| A person can ask it to offer the refused files once more. A file that gets the same answer is refused again | MAY |
 | It keeps the file, and never renames, changes or deletes it because of this answer | MUST |
 | It does not upload the File Item of a refused data file | MUST |
 | It counts a refused data file or File Item as not uploaded for the Collection. It adds nothing to `extent`, `updated` and the year links, and is never the latest file | MUST |
 | It treats `ObjectNotAccepted` for any other object, such as `collection.json`, README.md or AGENTS.md, as a stop | MUST |
 | It treats `ObjectNotAccepted` with any other status as if the code were not known | MUST |
 | It acts on the status and the code only, never on `Message` | MUST |
-| It shows how many files were refused, and an app warns while that is more than 0 | SHOULD |
+| It shows how many files were refused. An app warns until a person confirms it, and again when the number grows | SHOULD |
 
 Every other 400, 401 or 403 stops the upload or is tried again, as without this code. So a refused key or a wrong setting is never hidden.
 Codes for a busy store, an expired token, a clock that is off or a damaged transfer stay a reason to try again.
 
-When only the File Item is refused, its data file stays in the store, like a file with no Item.
-The answer is final for the board. A store that later takes such files, for example after the owner agreed to publish a moving Thing,
-does not get the files it refused before. So the owner agrees first and then sets the Thing to `moving`.
-A date is judged once too. A file that was ahead when it was offered has a wrong time in its rows, and stays out when that day comes.
+When only the File Item is refused, its data file stays in the store. A checker cannot know why the Item is missing,
+so it still reports a data file that must have an Item and has none.
+
+The rules of a store can change, for example when the owner agrees to publish a moving Thing. The board does not learn of that,
+so files that were refused before stay out until a person asks for one more offer.
+The yes of the owner must be in force at the store before the Thing is set to `moving`.
+A store that compares the yes with the start of a window refuses the first moving file when both fall in one window.
+A file more than one day ahead has a wrong time in its rows. The board does not offer it again by itself when that day comes.
 
 ### README.md and AGENTS.md
 
@@ -978,11 +985,12 @@ A File Item names the mobility in the footer of its own file, and the Collection
 | A board starts a new file when the mobility changes, so one file has one mobility | MUST |
 | A checker reports an Item whose mobility differs from the footer of its own file as an error | MUST |
 | A checker reports a Collection whose mobility differs from the footer of the latest file as a warning and not as an error | MUST |
-| A checker reports nothing when an older Item or footer differs from the Collection | MUST |
+| A checker reports nothing when any other Item or footer differs from the Collection, also that of a newer file with no Item | MUST |
 
 The Collection says what the Thing is now, as far as files are published, and not what it always was.
 It is only a warning there, since a store is not updated in one step. A reader can see a new file before the new Collection.
-A board with firmware v0.1.0 also writes its present setting there, which can be ahead of its latest file.
+The present setting of a board is not the same thing, it can be ahead of the latest file. Firmware v0.1.0 writes that setting.
+A store that takes no moving files then refuses the Collection, and that stops the board.
 A Thing that became `moving` and has no fix yet has no newer Item, so its Collection says `fixed` until the first file with a location.
 
 A reader that wants only the data of fixed Things MUST filter by File Item and not by Collection. A Collection that says `fixed` can hold

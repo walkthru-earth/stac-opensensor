@@ -784,6 +784,13 @@ const noItem = {
   mustFail(file, 'a fixed Item whose own footer says moving', checkItem(file, item, collection, older[2].footerDoc), 'footer of its own file');
   mustFail(file, 'a moving Item whose own footer says fixed', checkItem(older[0], older[1], collection, fixture.footerDoc),
     'footer of its own file');
+  // A Thing that became moving and has no fix yet. Its newer files have no Item, so the Collection still says fixed.
+  const noFix = structuredClone(newer[2]);
+  for (const name of ['h3_cell_id', 'location_source', 'geometry']) {
+    if (noFix.rows[name]) noFix.rows[name] = noFix.rows[name].map(() => null);
+  }
+  if (buildItem({ file: noFix.file, rows: noFix.rows, footer: noFix.footerDoc, template }).item) report(file, ['rows with no fix give an Item']);
+  report(fixture.footer, checkFooter(noFix.footerDoc, false).map((e) => `a newer moving footer with no Item under a fixed Collection fails, ${e}`));
   // Only the latest file counts for the Collection, and a difference there is a warning and never an error.
   const same = warningsOf(collection, [...items, older]);
   if (same.warnings.length + same.errors.length > 0) report(file, ['a fixed Collection with an older moving file gets a mobility finding']);
