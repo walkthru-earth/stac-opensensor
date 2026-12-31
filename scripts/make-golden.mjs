@@ -20,8 +20,8 @@ const templates = new Map(readdirSync('templates', { recursive: true })
   .filter((n) => n.endsWith('.json'))
   .map((n) => [sha256(readFileSync(join('templates', n))), read(join('templates', n))]));
 
-// Small integers carry the legacy converted type. hyparquet-writer 0.18.0 writes the IntType logical type
-// in a form DuckDB 2.0.0 rejects, and readers map the converted type to the same integer.
+// Small integers carry the legacy converted type, which readers map to the same integer. hyparquet-writer before 0.18.1
+// wrote the IntType logical type in a form DuckDB 2.0.0 rejects. A change of type now would change the golden files.
 const INTS = { int8: 'INT_8', int16: 'INT_16', int32: undefined, uint8: 'UINT_8', uint16: 'UINT_16', uint32: 'UINT_32' };
 const elementOf = (name, type) => {
   const element = { name, repetition_type: 'OPTIONAL' };

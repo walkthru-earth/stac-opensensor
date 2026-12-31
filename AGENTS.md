@@ -145,6 +145,7 @@ npm test
   including links and a 150 character line limit.
 - `npm run check-examples` validates the examples with stac-node-validator against the local OpenSensor schemas.
   It fetches the third party extension schemas, such as Table, CF and Grid, so it needs network.
+  Give it `examples` and never `.`. It reads every JSON file below the folder, and `--format` would rewrite `templates/`.
 - `npm run check-profile` runs fully offline. It rebuilds every Item and Collection from `fixtures/`, checks templates,
   footers, `geo` keys and the Catalogs,
   rebuilds every Portolan file of `examples/`, and must end with `Profile OK` and the count of broken cases rejected.

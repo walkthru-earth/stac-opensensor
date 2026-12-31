@@ -16,7 +16,7 @@ export const EXT = {
   contacts: 'https://stac-extensions.github.io/contacts/v0.1.1/schema.json',
   partition: 'https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json',
   storage: 'https://stac-extensions.github.io/storage/v2.0.0/schema.json',
-  // The newest published Portolan schema, and the one rashid 0.4.0 applies. The v0.4.0 draft on portolan-spec main
+  // The newest published Portolan schema, and the one rashid 0.5.2 applies. The v0.4.0 draft on portolan-spec main
   // has the same rules but no published schema yet.
   portolan: 'https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json',
   opensensor: `${BASE}schema.json`,
