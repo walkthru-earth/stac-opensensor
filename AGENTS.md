@@ -27,6 +27,7 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [scripts/portolan.mjs](scripts/portolan.mjs) | Reference README.md and AGENTS.md renderers, their section checks and the catalog host builders |
 | [scripts/catalog-host.mjs](scripts/catalog-host.mjs) | `npm run catalog`, the catalog host job for a folder or an S3 store, see [docs/catalog-host.md](docs/catalog-host.md) |
 | [scripts/check-catalog.mjs](scripts/check-catalog.mjs), [scripts/check-catalog-s3.mjs](scripts/check-catalog-s3.mjs) | Tests of that job, on a local folder and on a local S3 server |
+| [scripts/committed.mjs](scripts/committed.mjs) | Compares a rebuilt file with the committed one, so a rebuild leaves no diff on any platform |
 | [scripts/make-examples.mjs](scripts/make-examples.mjs) | Writes `examples/` from `fixtures/`. Run it after a change to the builders or the fixtures |
 | [fixtures/golden/](fixtures/golden) | One Parquet data file per board and its expected Item, loaded by firmware and mobile tests. The values are synthetic, not measurements |
 | [scripts/parquet.mjs](scripts/parquet.mjs) | Reads a data file into the rows, footer and file facts the builder takes |
@@ -130,7 +131,8 @@ See [PROFILE.md](PROFILE.md#writers).
 
 ## Validate locally
 
-Use node LTS, as CI does. Install once with `npm ci`, then run the gate.
+Use node LTS, as CI does, on macOS or Linux. The nodejs.org and conda-forge builds both work.
+Install once with `npm ci`, then run the gate.
 
 ```bash
 npm ci
@@ -145,9 +147,12 @@ npm test
   It fetches the third party extension schemas, such as Table, CF and Grid, so it needs network.
 - `npm run check-profile` runs fully offline. It rebuilds every Item and Collection from `fixtures/`, checks templates,
   footers, `geo` keys and the Catalogs,
-  rebuilds every Portolan file of `examples/` byte for byte, and must end with `Profile OK` and the count of broken cases rejected.
+  rebuilds every Portolan file of `examples/`, and must end with `Profile OK` and the count of broken cases rejected.
+  Markdown compares byte for byte, JSON under the Canonical form, and a thumbnail by its chunks and pixels.
+  The compressed bytes of a PNG depend on the zlib of the Node build.
 - `npm run check-golden` runs offline. It runs `npm run canonical -- item` on every file in `fixtures/golden/`,
   expects its `<file>.json` with no differences, and checks the exit codes 1 and 2.
+  It also rebuilds a copy with other last bits, as another CPU gives them, and expects the same bytes.
 - `npm run check-query` runs offline. It runs [query-by-property.sql](docs/examples/query-by-property.sql) in DuckDB
   for every measured property of the golden files and expects the mean and row counts of their Items.
 - `npm run check-catalog` runs offline. It runs the catalog host job on a copy of `examples/` in a temporary folder.
@@ -163,7 +168,10 @@ Other scripts.
   `--silent` keeps npm's banner out of the JSON, so `npm run --silent canonical -- item f.parquet > item.json` works.
   It exits 0 when equal, 1 on a difference, 2 on bad input and 3 when the file gets no Item.
 - `node scripts/make-examples.mjs` rewrites `examples/`, then run `npm run format-examples`, which must leave no diff.
-- `node scripts/make-golden.mjs` rewrites `fixtures/golden/`. Its output is byte for byte stable, so a diff means a real change.
+  It keeps a committed coordinate within `TOLERANCE` and a thumbnail with the same pixels, since arm64 and x64 round
+  H3 coordinates differently. The test workflow checks this on both, see [scripts/committed.mjs](scripts/committed.mjs).
+- `node scripts/make-golden.mjs` rewrites `fixtures/golden/`. It keeps the coordinates of the Item
+  and the cell centres of the Parquet file the same way, so a diff means a real change.
 - `npm run format-examples` rewrites the examples in the validator's format. Run it after editing an example and commit the diff.
 - `npm run check-examples-live` validates against the published schemas and only proves released versions.
 - `npm run check-live-schemas` fetches each schema `$id` and each registry under `<version>/registry/`,

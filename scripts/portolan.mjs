@@ -472,18 +472,18 @@ export const renderCatalogAgents = (catalog) => {
 // A PNG thumbnail of the Thing's cells, drawn by the host. polygons is a list of polygons, each a list of rings of
 // [lng, lat] positions. Equirectangular, scaled to fit with a margin. Each polygon is filled on its own with even odd
 // scan lines and the polygons are joined, so the picture is their union however many Items share a cell.
-// Deterministic bytes.
+// Deterministic pixels. The compressed bytes depend on the zlib of the Node build.
 const CRC = Array.from({ length: 256 }, (_, n) => {
   let c = n;
   for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
   return c >>> 0;
 });
-const crc32 = (bytes) => {
+export const crc32 = (bytes) => {
   let c = 0xffffffff;
   for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 };
-const chunk = (type, body) => {
+export const chunk = (type, body) => {
   const head = Buffer.alloc(8);
   head.writeUInt32BE(body.length, 0);
   head.write(type, 4, 'latin1');

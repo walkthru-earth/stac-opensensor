@@ -2,7 +2,14 @@ name: Check Markdown and Examples
 on: [push, pull_request]
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # Linux on x64 and macOS on arm64, whose H3 coordinates differ in the last bits.
+    strategy:
+      fail-fast: false
+      matrix:
+        # A pull request also triggers a push run. macOS runners are scarce, so only one of the two asks for one.
+        os: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+          && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -13,6 +20,14 @@ jobs:
       - run: |
           npm ci
           npm test
+      - name: Rebuild the examples and the golden files, which leaves no diff
+        run: |
+          node scripts/make-examples.mjs
+          node scripts/make-golden.mjs
+          npm run format-examples
+          git diff --exit-code
+          git status --porcelain
+          test -z "$(git status --porcelain)"
       - name: Check that no column of main changed
         run: npm run check-columns
       - name: Run the catalog host job on a local S3 server
