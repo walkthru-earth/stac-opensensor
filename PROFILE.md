@@ -324,8 +324,9 @@ The board fills the Thing Collection from four sources.
 | Upload ledger | `extent`, the union of uploaded Item boxes and the earliest uploaded `start_datetime`, `updated`, the latest uploaded `end_datetime`, and the year child links |
 | Owner config | `title`, `description`, `providers`, contacts, the upload `target` that gives `partition:glob` and `storage:schemes`, `source_url` for the `via` link of a mirror, column display hints, `opensensor:primary`, `opensensor:scales` |
 
-The latest file is the one with the latest window start. A reboot or a firmware update can leave two files in one window,
-and their footers can name different templates. Then the one with the latest `end_datetime` wins,
+The latest file is, of the uploaded files that have an Item, the one with the latest window start.
+A reboot or a firmware update can leave two files in one window, and their footers can name different templates.
+Then the one with the latest `end_datetime` wins,
 then the greater file name in byte order, so the board and an indexer take the same footer.
 The owner sets the owner config at setup, and the board stores it. Everything else is fixed by this profile.
 A board never shrinks `extent`. It keeps the ledger summary, the first start time, the latest end time and the union box, in NVS,
@@ -405,7 +406,7 @@ A null or zero `h3_cell_id` is not located.
 | `stac_extensions` lists Table v1.3.0, the OpenSensor extension and this profile | MUST |
 | `license`, `keywords` and `instruments` are set | MUST |
 | `opensensor:sample_interval_s` is set | MUST |
-| `opensensor:mobility` is set, the same value as `thing.mobility` in the footer | MUST |
+| `opensensor:mobility` is set, the same value as `thing.mobility` in the footer of the [latest file](#writers) | MUST |
 | `stac_extensions` lists the Partition extension v1.0.0 and the fields in [Partitions](#partitions) are set | MUST |
 | `providers` holds the Thing's owner as `producer` and the data host as `host` | MUST |
 | The owner's point of contact uses the [Contacts](https://github.com/stac-extensions/contacts) extension | MAY |
@@ -532,6 +533,55 @@ For files at source.coop that is Source Cooperative, see [Providers and mirrors]
 
 [fixtures/upload-targets.json](fixtures/upload-targets.json) holds accepted targets with their glob, scheme and https folder,
 and targets that MUST be refused, for the tests of the board and the app.
+
+#### Refused files
+
+A store can have rules about what is in a file. A hosted place can refuse the files of a moving Thing, or a file with a date
+in the future. Such a file never gets in, and a board that waits for it sends nothing after it.
+So there is one answer that says "never this file, go on with the next one". It is an S3 error answer.
+
+```text
+HTTP/1.1 400 Bad Request
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>ObjectNotAccepted</Code><Message>The reason in words</Message></Error>
+```
+
+The answer is the status 400 together with the code `ObjectNotAccepted`, in exactly this spelling.
+
+What a store means by it
+
+| Rule | Level |
+| --- | --- |
+| It answers this only for a data file `data_HHMM.parquet` or a File Item `data_HHMM.json`, with or without a number | MUST |
+| It answers this only when it never accepts these bytes under this name, because of what is in the file or its date | MUST |
+| It answers this only after it accepted the key and the signature. When it judges the bytes, their SHA-256 matched first | MUST |
+| It uses another code for a key, a setting, a license, a public address, a limit, a damaged transfer or a fault of its own | MUST |
+| It refuses the data file already and not only its Item, when the reason can be read from the data file | SHOULD |
+| `Message` says the reason in words for a person | SHOULD |
+
+What a board does with it
+
+| Rule | Level |
+| --- | --- |
+| It steps over this one file and goes on with the next one, with no wait and no stop | MUST |
+| It writes the file down in its upload ledger as refused, and does not offer it to the same store again | MUST |
+| It keeps the file, and never renames, changes or deletes it because of this answer | MUST |
+| It does not upload the File Item of a refused data file | MUST |
+| It counts a refused data file or File Item as not uploaded for the Collection. It adds nothing to `extent`, `updated` and the year links, and is never the latest file | MUST |
+| It treats `ObjectNotAccepted` for any other object, such as `collection.json`, README.md or AGENTS.md, as a stop | MUST |
+| It treats `ObjectNotAccepted` with any other status as if the code were not known | MUST |
+| It acts on the status and the code only, never on `Message` | MUST |
+| It shows how many files were refused, and an app warns while that is more than 0 | SHOULD |
+
+Every other 400, 401 or 403 stops the upload or is tried again, as without this code. So a refused key or a wrong setting is never hidden.
+Codes for a busy store, an expired token, a clock that is off or a damaged transfer stay a reason to try again.
+
+When only the File Item is refused, its data file stays in the store, like a file with no Item.
+The answer is final for the board. A store that later takes such files, for example after the owner agreed to publish a moving Thing,
+does not get the files it refused before. So the owner agrees first and then sets the Thing to `moving`.
+A date is judged once too. A file that was ahead when it was offered has a wrong time in its rows, and stays out when that day comes.
 
 ### README.md and AGENTS.md
 
@@ -801,7 +851,7 @@ and is found only by listing the partition.
 | `stac_extensions` lists Grid v1.1.0 for a fixed Thing and leaves it out for a moving Thing | MUST |
 | `collection` names the Thing | MUST |
 | `id` is `YYYY-MM-DD_<file>` | MUST |
-| `opensensor:mobility` is set, the same value as in the Collection | MUST |
+| `opensensor:mobility` is set, the same value as `thing.mobility` in the footer of its own file. It can differ from the Collection, see [Change of mobility](#change-of-mobility) | MUST |
 | A fixed Thing's geometry is its H3 cell polygon, and `grid:code` is `H3-` plus the 15 character cell | MUST |
 | A moving Thing's geometry is the union of the H3 cells its rows visited, a Polygon or MultiPolygon, with no `grid:code` | MUST |
 | Every cell is resolution 8 | MUST |
@@ -867,6 +917,8 @@ The rows hold the location. The footer `opensensor` key holds none.
 | `geometry` | Parquet GEOMETRY, nullable | WKB Point at the cell centre, longitude and latitude in OGC:CRS84, no `crs` member |
 
 A row with no location has null in all three columns. Never a 0 and never a partial set.
+The null does not say why. No fix yet, a lost fix, a receiver that is off and a place that was never set all look the same,
+so a reader MUST NOT take a null for one of them.
 
 | `location_source` | Meaning |
 | --- | --- |
@@ -915,6 +967,27 @@ That `bbox` is over the cell centres of the located rows. A file with no located
 Without the `geo` key geopandas refuses the file. GDAL, DuckDB and pyarrow with geoarrow read the native type either way.
 Points are 2D. GDAL reports a Point Z layer as an unknown type, so a height goes in its own column.
 Moving Features trajectories are out of scope for now.
+
+### Change of mobility
+
+An owner can change a Thing from `fixed` to `moving` and back. Finished files never change, so each file keeps the state of its time.
+A File Item names the mobility in the footer of its own file, and the Collection the one in the footer of the [latest file](#writers).
+
+| Rule | Level |
+| --- | --- |
+| A board starts a new file when the mobility changes, so one file has one mobility | MUST |
+| A checker reports an Item whose mobility differs from the footer of its own file as an error | MUST |
+| A checker reports a Collection whose mobility differs from the footer of the latest file as a warning and not as an error | MUST |
+| A checker reports nothing when an older Item or footer differs from the Collection | MUST |
+
+The Collection says what the Thing is now, as far as files are published, and not what it always was.
+It is only a warning there, since a store is not updated in one step. A reader can see a new file before the new Collection.
+A board with firmware v0.1.0 also writes its present setting there, which can be ahead of its latest file.
+A Thing that became `moving` and has no fix yet has no newer Item, so its Collection says `fixed` until the first file with a location.
+
+A reader that wants only the data of fixed Things MUST filter by File Item and not by Collection. A Collection that says `fixed` can hold
+files from a time when the Thing was moving, and one that says `moving` can hold files of a fixed place.
+A file with no Item has the value in its footer, `thing.mobility`.
 
 ## Conventions
 

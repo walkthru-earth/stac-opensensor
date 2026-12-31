@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - How a reader finds the present place and the earlier places of a fixed Thing from its File Items, OD-2026-12-30-1.
   No schema, template or document changes.
+- The answer of a store for a file it never accepts because of what is in it, HTTP 400 with the code `ObjectNotAccepted`.
+  A board steps over that one data file or File Item and keeps it. Every other 400, 401 or 403 works as before, OD-2027-01-01-3.
+  No schema, template or document changes.
+- A row with no location does not say why it has none.
+
+### Changed
+
+- `opensensor:mobility` of a File Item equals `thing.mobility` in the footer of its own file, and no longer the Collection.
+  The Collection names the mobility of its latest file, and a difference there is a warning and not an error, OD-2027-01-01-2.
+  A reader that wants only fixed data filters by File Item and not by Collection. No schema, template or document changes.
+- The latest file, which gives the Collection its footer, is picked from the uploaded files that have an Item.
+  The builder and the firmware do this already.
 
 ## [v0.2.0] - 2026-12-29
 
