@@ -15,7 +15,7 @@
 // 8. Broken documents must fail, so the checks above cannot pass by accident.
 // 9. Portolan. Every file a board or a catalog host writes to the store equals what scripts/make-examples.mjs
 //    builds, each README.md and AGENTS.md holds its sections, and broken Portolan documents fail.
-import { readdirSync, readFileSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -34,7 +34,7 @@ import {
   accessOf, chunk, duckdbSecret, latestEnd, markdownErrors, renderCollectionAgents, renderCollectionReadme, PNG_SIGNATURE,
   polygonsOfItems, renderThumbnail,
 } from './portolan.mjs';
-import { keepDigits, pngChunks, pngDifferences } from './committed.mjs';
+import { keepDigits, pngChunks, pngDifferences, settled } from './committed.mjs';
 import { collectionOf as rebuildThing, exampleFiles, thingsOf } from './make-examples.mjs';
 import { versionErrors } from './set-version.mjs';
 
@@ -1685,6 +1685,19 @@ for (const file of onDisk.filter((f) => f.endsWith('.png'))) {
   for (const [what, edit] of Object.entries(changes)) {
     const change = kept(edit);
     mustFail(file, `a rebuild that drops ${what}`, change.out === change.fresh && change.out !== JSON.stringify(item) ? ['kept'] : []);
+  }
+  // A rebuild replaces a file it cannot read.
+  const folder = mkdtempSync(join(tmpdir(), 'opensensor-'));
+  try {
+    const body = `${JSON.stringify(item, null, 2)}\n`;
+    for (const [name, text] of [['item.json', `<<<<<<< HEAD\n${body}`], ['thumbnail.png', 'not a picture']]) {
+      const path = join(folder, name);
+      const fresh = name.endsWith('.png') ? [...built].find(([n]) => n.endsWith('.png'))[1] : body;
+      writeFileSync(path, text);
+      if (settled(path, fresh) !== fresh) report(file, [`a rebuild does not replace a broken ${name}`]);
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
   }
 }
 

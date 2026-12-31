@@ -24,6 +24,8 @@ jobs:
           node scripts/make-golden.mjs
           npm run format-examples
           git diff --exit-code
+          git status --porcelain
+          test -z "$(git status --porcelain)"
       - name: Check that no column of main changed
         run: npm run check-columns
       - name: Run the catalog host job on a local S3 server

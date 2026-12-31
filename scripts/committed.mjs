@@ -57,11 +57,20 @@ export const keepDigits = (built, committed, path = '') => {
   return built;
 };
 
+// A committed file that is not JSON, such as one with merge conflict markers, has nothing to keep.
+const parsed = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 // What a rebuild writes to a path that may already hold the same document or picture.
 export const settled = (path, body) => {
   if (!existsSync(path)) return body;
   const committed = readFileSync(path);
   if (path.endsWith('.png')) return pngDifferences(body, committed).length === 0 ? committed : body;
-  if (path.endsWith('.json')) return `${JSON.stringify(keepDigits(JSON.parse(body), JSON.parse(committed)), null, 2)}\n`;
+  if (path.endsWith('.json')) return `${JSON.stringify(keepDigits(JSON.parse(body), parsed(committed)), null, 2)}\n`;
   return body;
 };
