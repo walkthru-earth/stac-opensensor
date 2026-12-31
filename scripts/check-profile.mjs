@@ -178,12 +178,17 @@ const latestOf = (mine) => latestFile(mine.map(fileOf)).entry;
 // The canonical Collection from the template, the footer of the latest file, the owner config and the ledger.
 // The examples hold every uploaded Item, so the ledger is the union of their boxes and their earliest start.
 // The start is the earliest instant, so 13:00:00Z comes before 13:00:00.5Z although it sorts after it as text.
-const rebuildCollection = (doc, items) => {
+// Another mobility than that of the latest file is only a warning, since a reader can see a new file before the new Collection.
+// The rest is then compared under the mobility the Collection names, which its default description holds too.
+const rebuildCollection = (doc, items, warnOf = (message) => warn(doc.id, message)) => {
   const owner = ownerOf(doc.id);
   const mine = items.filter(([, item]) => item.collection === doc.id);
   if (!owner || mine.length === 0) return ['no owner config or no Item in fixtures/ to rebuild the Collection from'];
-  const footer = latestOf(mine)[2].footerDoc;
-  const entry = templates.get(`1220${footer?.template?.sha256}`);
+  const latest = latestOf(mine)[2].footerDoc;
+  const mobility = doc['opensensor:mobility'];
+  if (mobility !== latest.thing.mobility) warnOf('opensensor:mobility differs from thing.mobility in the footer of the latest file');
+  const footer = { ...latest, thing: { ...latest.thing, mobility } };
+  const entry = templates.get(`1220${footer.template?.sha256}`);
   if (!entry) return ['the footer names no template in templates/'];
   const boxes = mine.map(([, item]) => item.bbox);
   const ledger = {
@@ -208,8 +213,9 @@ const checkItem = (file, doc, collection, footer) => {
     return errors;
   }
   const props = doc.properties ?? {};
-  if (props['opensensor:mobility'] !== collection['opensensor:mobility']) {
-    errors.push('opensensor:mobility differs from the Collection');
+  // Not the Collection, which names the mobility of the latest file and not of this one.
+  if (props['opensensor:mobility'] !== footer.thing.mobility) {
+    errors.push('opensensor:mobility differs from thing.mobility in the footer of its own file');
   }
   // HHMM and the partition come from the rotation window that holds the earliest row, as the board writes them.
   const start = new Date(props.start_datetime);
@@ -391,9 +397,6 @@ const checkFooter = (doc, latest = true) => {
   if (!collection) {
     errors.push('thing.id names no Thing Collection in examples/');
   } else {
-    if (collection['opensensor:mobility'] !== doc.thing.mobility) {
-      errors.push('thing.mobility differs from the Collection');
-    }
     const link = describedby(collection, 'application/json').some((l) => l['file:checksum'] === `1220${doc.template?.sha256}`);
     if (latest && !link) {
       errors.push('template.sha256 differs from the Collection template link');
@@ -752,6 +755,53 @@ const noItem = {
   templates.delete(key);
 }
 
+// A change of mobility. An Item has the mobility of its own footer, and the Collection that of the latest file.
+{
+  const [file, item, fixture] = itemOf('fixed');
+  const collection = collectionOf(file, item);
+  const { doc: template } = templates.get(`1220${fixture.footerDoc.template.sha256}`);
+  // The same Thing in the window before or after, when it was moving.
+  const movingAt = (minutes) => {
+    const other = structuredClone(fixture);
+    other.footerDoc.thing.mobility = 'moving';
+    other.rows.event_time_utc_us = other.rows.event_time_utc_us.map((t) => t + minutes * 60e6);
+    const window = windowOf(Math.min(...other.rows.event_time_utc_us), other.footerDoc.file.rotation_interval_s);
+    other.file.name = `data_${hhmmOf(window)}.parquet`;
+    const built = buildItem({ file: other.file, rows: other.rows, footer: other.footerDoc, template });
+    return [built.path, built.item, other];
+  };
+  const mobilityErrors = (errors) => errors.filter((e) => e.includes('mobility'));
+  const warningsOf = (doc, list) => {
+    const warnings = [];
+    const errors = mobilityErrors(rebuildCollection(doc, list, (message) => warnings.push(message)));
+    return { warnings, errors };
+  };
+  const older = movingAt(-15);
+  const newer = movingAt(15);
+  report(file, mobilityErrors(checkItem(older[0], older[1], collection, older[2].footerDoc))
+    .map((e) => `an older moving Item under a fixed Collection fails, ${e}`));
+  report(fixture.footer, checkFooter(older[2].footerDoc, false).map((e) => `an older moving footer under a fixed Collection fails, ${e}`));
+  mustFail(file, 'a fixed Item whose own footer says moving', checkItem(file, item, collection, older[2].footerDoc), 'footer of its own file');
+  mustFail(file, 'a moving Item whose own footer says fixed', checkItem(older[0], older[1], collection, fixture.footerDoc),
+    'footer of its own file');
+  // A Thing that became moving and has no fix yet. Its newer files have no Item, so the Collection still says fixed.
+  const noFix = structuredClone(newer[2]);
+  for (const name of ['h3_cell_id', 'location_source', 'geometry']) {
+    if (noFix.rows[name]) noFix.rows[name] = noFix.rows[name].map(() => null);
+  }
+  if (buildItem({ file: noFix.file, rows: noFix.rows, footer: noFix.footerDoc, template }).item) report(file, ['rows with no fix give an Item']);
+  report(fixture.footer, checkFooter(noFix.footerDoc, false).map((e) => `a newer moving footer with no Item under a fixed Collection fails, ${e}`));
+  // Only the latest file counts for the Collection, and a difference there is a warning and never an error.
+  const same = warningsOf(collection, [...items, older]);
+  if (same.warnings.length + same.errors.length > 0) report(file, ['a fixed Collection with an older moving file gets a mobility finding']);
+  const behind = warningsOf(collection, [...items, newer]);
+  mustFail(file, 'a fixed Collection whose latest file is moving', behind.warnings, 'footer of the latest file');
+  report(file, behind.errors.map((e) => `a Collection behind its latest file is an error and not a warning, ${e}`));
+  const ahead = warningsOf({ ...collection, 'opensensor:mobility': 'moving' }, items);
+  mustFail(file, 'a moving Collection whose latest file is fixed', ahead.warnings, 'footer of the latest file');
+  report(file, ahead.errors.map((e) => `a Collection ahead of its latest file is an error and not a warning, ${e}`));
+}
+
 const brokenCollections = {
   'a column the template does not have': (doc) => {
     columnsOf(doc)[0] = { ...columnsOf(doc)[0], unit: 'mg/m3' };
@@ -795,9 +845,6 @@ for (const [file, collection] of collections.values()) {
 }
 
 const brokenFooters = {
-  'a mobility that differs from the Collection': (doc) => {
-    doc.thing.mobility = doc.thing.mobility === 'fixed' ? 'moving' : 'fixed';
-  },
   'a template.sha256 of no template': (doc) => {
     doc.template.sha256 = '0'.repeat(64);
   },

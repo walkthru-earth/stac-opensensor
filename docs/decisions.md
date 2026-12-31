@@ -1,11 +1,12 @@
 # Decisions
 
 This file is the decision register for the OpenSensor spec.
-It lists what was decided, what was replaced and what is still open, as of 2026-12-31.
+It lists what was decided, what was replaced and what is still open, as of 2027-01-01.
 New decisions go at the top of the first table.
 
 These sources feed it.
 
+- The owner decisions of 2027-01-01, ids `OD-2027-01-01-1` to `OD-2027-01-01-3`.
 - The owner decisions of 2026-12-31, id `OD-2026-12-31-1`.
 - The owner decisions of 2026-12-30, id `OD-2026-12-30-1`.
 - The owner decisions of 2026-12-28, ids `OD-2026-12-28-1` to `OD-2026-12-28-4`.
@@ -29,6 +30,14 @@ Status words mean the following.
 | superseded | Replaced by the row named in the note. |
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
+
+## Owner decisions of 2027-01-01
+
+| Id | Decision | Status |
+| --- | --- | --- |
+| OD-2027-01-01-3 | A store has one answer for a file it does not take as its rules stand, because of its mobility, content, size or date. It is HTTP 400 with the S3 error code `ObjectNotAccepted`. The board steps over that data file or File Item, keeps it on the card, writes it down as refused and goes on. It does not offer the file again by itself, but a person may ask for one more offer. A rule with no such way back was not taken, since a mistake at the store would then lose files for good. For the same reason a store that cannot read its rules answers 503, and a date counts only from one day ahead. Until now one such file stopped the upload for good, for example a file from a time when the Thing was moving, or one with a date in the future after a wrong clock. Every other 400, 401 or 403 keeps its meaning, so a refused key or a wrong setting is never hidden. A step over any 400 was not taken for that reason. A code for each reason was not taken, since a board acts the same on all of them, and the reason is in `Message`. The lead chose this, from firmware issue [#340](https://github.com/walkthru-earth/opensensor-space-firmware/issues/340). See [Refused files](../PROFILE.md#refused-files). | decided, needs the firmware and the gateway |
+| OD-2027-01-01-2 | A File Item names the mobility in the footer of its own file, and the Collection that of its latest file. Finished files never change, so the old rule, an Item like its Collection, made every older file wrong when an owner changed a Thing from `fixed` to `moving` or back. A Thing that can never change its mobility was not taken, since a board can be put in one place and later carried. An Item that differs from its own footer is an error. A Collection that differs from its latest file is a warning, since a store is not updated in one step. Any other file that differs from the Collection is no finding. Firmware v0.1.0 writes its present setting in the Collection. It has to keep the mobility of its latest uploaded file and write that, or a store that takes no moving files refuses the Collection and the board stops. So a reader that wants only fixed data filters by File Item and not by Collection. The lead chose this, from [issue 52](https://github.com/walkthru-earth/stac-opensensor/issues/52). See [Change of mobility](../PROFILE.md#change-of-mobility). | decided, needs the validator and the firmware |
+| OD-2027-01-01-1 | Everyone may publish a moving Thing on the hosted place, by their own choice and after a notice about what the files show. The license is CC BY 4.0 as for every Thing there, and the notice says that any use is allowed. Leaving out a home area is not part of this round. It can come in a later release, and the notice does not promise it. | decided, needs the gateway, the registry and the app |
 
 ## Owner decisions of 2026-12-31
 
@@ -184,6 +193,7 @@ These rows were rebuilt from issues and decision records, not from the bridge. T
 
 | Question | Source | Owner |
 | --- | --- | --- |
+| Whether and how a moving Thing can leave out a home area | OD-2027-01-01-1 | owner, then spec |
 | Does a hosted Thing with no page of its own link the registry as its source | OD-2026-12-28-1 | owner |
 | The phone as a template owner, with an optional `firmware` block in the template | stac issue #5 | spec |
 | Where calibration offsets and `calibration_id` values live | stac issue #2 | spec |
