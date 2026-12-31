@@ -43,7 +43,7 @@ Read [PROFILE.md](PROFILE.md) for the rules and [docs/decisions.md](docs/decisio
 | [scripts/check-remote.mjs](scripts/check-remote.mjs) | Networked check that each registered first template href serves its SHA-256 |
 | [scripts/validate.mjs](scripts/validate.mjs) | `npm run validate`, checks outside files one at a time with the shared checks |
 | [docs/](docs) | Decision register, the catalog host guide, the 2026-10-25 overlap review and [examples/](docs/examples), queries a reader can run |
-| [.github/](.github) | `remark.yaml`, the test workflow on push and PR, the publish workflow on release, the daily live check, the manual catalog dry run |
+| [.github/](.github) | `remark.yaml`, the test workflow on push and PR, the publish workflow on release, the daily live check, the manual catalog dry run, `dependabot.yml` for actions and npm |
 
 ## Frozen release
 

@@ -2,6 +2,9 @@ name: Publish JSON Schema
 on:
   release:
     types: [published]
+# It pushes the schemas to the gh-pages branch.
+permissions:
+  contents: write
 jobs:
   deploy:
     runs-on: ubuntu-latest
