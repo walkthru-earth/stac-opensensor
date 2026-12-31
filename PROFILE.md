@@ -430,7 +430,7 @@ A store that holds Things is a [Portolan](https://github.com/portolan-sdi/portol
 browsers and AI agents can read it with no OpenSensor knowledge.
 Every Catalog and Collection lists `https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json` in `stac_extensions`.
 File Items inherit it from their Collection.
-Version 0.3.0 is the newest published Portolan schema and the one the rashid 0.4.0 validator applies.
+Version 0.3.0 is the newest published Portolan schema and the one the rashid 0.5.2 validator applies.
 The v0.4.0 draft has the same rules and no published schema yet, so this profile moves to it once it is published.
 
 | Rule | Level |
@@ -621,7 +621,7 @@ and the id is the bare `<uuid>`. rashid does not flag the difference.
 
 `npm run check-profile` rebuilds every file of `examples/` with [scripts/make-examples.mjs](scripts/make-examples.mjs),
 checks every README.md and AGENTS.md, builds a Collection for each upload target and rejects broken Portolan documents.
-The examples were also checked with the Portolan validator rashid 0.4.0 at commit `382f355`, which applies profile v0.3.0.
+The examples were also checked with the Portolan validator rashid 0.5.2 at commit `2e10dd5`, which applies profile v0.3.0.
 It reports no error. It warns that a Thing id, a UUID, can start with a digit and that the thumbnail has no size or checksum.
 With the golden Parquet files beside their Items it adds warnings for the missing bbox covering column
 and for columns with no description, and still no error.
