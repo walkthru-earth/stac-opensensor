@@ -1,5 +1,7 @@
 name: Check Markdown and Examples
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   deploy:
     # Linux on x64 and macOS on arm64, whose H3 coordinates differ in the last bits.

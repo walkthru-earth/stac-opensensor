@@ -1,0 +1,32 @@
+# Weekly update pull requests for the actions in .github/workflows and the npm packages.
+# A release must be 7 days old first, as in the firmware and the app, so a bad one has time to be found.
+# A security fix does not wait. Majors come one by one, everything else in one pull request.
+#
+# These move by hand. moto and pystac in scripts/check-catalog-s3.mjs, uv in test.yaml, and the versions of the STAC
+# extensions and of Portolan in scripts/canonical.mjs, which are part of the contract.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # The geometry reference. It moves together with the H3 version of the firmware, see AGENTS.md.
+      - dependency-name: h3-js
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
