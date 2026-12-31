@@ -16,7 +16,7 @@
 // 9. Portolan. Every file a board or a catalog host writes to the store equals what scripts/make-examples.mjs
 //    builds, each README.md and AGENTS.md holds its sections, and broken Portolan documents fail.
 import { readdirSync, readFileSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, basename, relative } from 'node:path';
@@ -31,9 +31,10 @@ import {
 } from './canonical.mjs';
 import * as shared from './checks.mjs';
 import {
-  accessOf, duckdbSecret, latestEnd, markdownErrors, renderCollectionAgents, renderCollectionReadme, PNG_SIGNATURE,
+  accessOf, chunk, duckdbSecret, latestEnd, markdownErrors, renderCollectionAgents, renderCollectionReadme, PNG_SIGNATURE,
   polygonsOfItems, renderThumbnail,
 } from './portolan.mjs';
+import { keepDigits, pngChunks, pngDifferences } from './committed.mjs';
 import { collectionOf as rebuildThing, exampleFiles, thingsOf } from './make-examples.mjs';
 import { versionErrors } from './set-version.mjs';
 
@@ -1604,6 +1605,8 @@ for (const [file, body] of built) {
     report(file, ['missing, scripts/make-examples.mjs writes it']);
   } else if (file.endsWith('.json')) {
     report(file, differences(JSON.parse(body), read(file)).map((d) => `not what the board or host writes, ${d}`));
+  } else if (file.endsWith('.png')) {
+    report(file, pngDifferences(body, readFileSync(file)).map((d) => `not the picture scripts/make-examples.mjs draws, ${d}`));
   } else if (!Buffer.from(body).equals(readFileSync(file))) {
     report(file, ['not the bytes scripts/make-examples.mjs writes, run it and review the diff']);
   }
@@ -1623,6 +1626,66 @@ for (const file of onDisk.filter((f) => /\/(README|AGENTS)\.md$/.test(f))) {
 }
 for (const file of onDisk.filter((f) => f.endsWith('.png'))) {
   if (!readFileSync(file).subarray(0, 8).equals(PNG_SIGNATURE)) report(file, ['not a PNG file']);
+}
+
+// The way a PNG is compressed is free, since it depends on the zlib of the Node build. Everything else in the file counts.
+{
+  const [file, png] = [...built].find(([name]) => name.endsWith('.png'));
+  const [header, image] = pngChunks(png);
+  const pngOf = (...chunks) => Buffer.concat([PNG_SIGNATURE, ...chunks]);
+  const [ihdr, iend] = [chunk('IHDR', header.body), chunk('IEND', Buffer.alloc(0))];
+  const idat = (data, level = 9) => chunk('IDAT', deflateSync(data, { level }));
+  for (const level of [0, 1, 6]) {
+    report(file, pngDifferences(png, pngOf(ihdr, idat(image.body, level), iend)).map((d) => `compressed at level ${level}, ${d}`));
+  }
+  const edited = (body, at) => {
+    const copy = Buffer.from(body);
+    copy[at] ^= 1;
+    return copy;
+  };
+  const brokenPngs = {
+    'one colour of one pixel changed by 1': [pngOf(ihdr, idat(edited(image.body, 1)), iend), 'IDAT chunk holds other data'],
+    'another height': [pngOf(chunk('IHDR', edited(header.body, 7)), idat(image.body), iend), 'IHDR chunk holds other data'],
+    'a text chunk': [pngOf(ihdr, chunk('tEXt', Buffer.from('a')), idat(image.body), iend), 'its chunks are'],
+    'no end chunk': [pngOf(ihdr, idat(image.body)), 'its chunks are'],
+    'a wrong checksum': [edited(png, png.length - 1), 'wrong checksum'],
+    'a byte after the end chunk': [Buffer.concat([png, Buffer.alloc(1)]), 'cut short'],
+    'a byte after the image data': [pngOf(ihdr, chunk('IDAT', Buffer.concat([deflateSync(image.body), Buffer.alloc(1)])), iend),
+      'bytes after the image data'],
+    'no PNG signature': [edited(png, 0), 'not a PNG file'],
+  };
+  for (const [what, [broken, expect]] of Object.entries(brokenPngs)) {
+    mustFail(file, `a thumbnail with ${what}`, pngDifferences(png, broken), expect);
+  }
+}
+
+// A rebuild keeps a committed coordinate within the tolerance and writes every other change.
+{
+  const [file, item] = itemOf('moving');
+  const kept = (edit) => {
+    const fresh = structuredClone(item);
+    edit(fresh);
+    return { fresh: JSON.stringify(fresh), out: JSON.stringify(keepDigits(fresh, item)) };
+  };
+  const { fresh, out } = kept((doc) => { doc.geometry.coordinates[0][0][0] += TOLERANCE / 10; });
+  if (fresh === JSON.stringify(item) || out !== JSON.stringify(item)) report(file, ['a rebuild rewrites a coordinate within the tolerance']);
+  const changes = {
+    'a coordinate past the tolerance': (doc) => { doc.geometry.coordinates[0][0][0] += TOLERANCE * 2; },
+    'a bbox past the tolerance': (doc) => { doc.bbox[0] += TOLERANCE * 2; },
+    'one more position': (doc) => { doc.geometry.coordinates[0].push(doc.geometry.coordinates[0][0]); },
+    'a small change outside the geometry': (doc) => { doc.properties['anon:size'] += TOLERANCE / 10; },
+    'a new member': (doc) => { doc.properties.added = 1; },
+    'a removed member': (doc) => { delete doc.properties['anon:size']; },
+    'another key order': (doc) => {
+      const { id, ...rest } = doc;
+      for (const key of Object.keys(doc)) delete doc[key];
+      Object.assign(doc, rest, { id });
+    },
+  };
+  for (const [what, edit] of Object.entries(changes)) {
+    const change = kept(edit);
+    mustFail(file, `a rebuild that drops ${what}`, change.out === change.fresh && change.out !== JSON.stringify(item) ? ['kept'] : []);
+  }
 }
 
 // Each upload target gives a Collection that passes, with its glob and Storage extension scheme.

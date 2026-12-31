@@ -2,7 +2,12 @@ name: Check Markdown and Examples
 on: [push, pull_request]
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # Linux on x64 and macOS on arm64, whose H3 coordinates differ in the last bits.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -13,6 +18,12 @@ jobs:
       - run: |
           npm ci
           npm test
+      - name: Rebuild the examples and the golden files, which leaves no diff
+        run: |
+          node scripts/make-examples.mjs
+          node scripts/make-golden.mjs
+          npm run format-examples
+          git diff --exit-code
       - name: Check that no column of main changed
         run: npm run check-columns
       - name: Run the catalog host job on a local S3 server

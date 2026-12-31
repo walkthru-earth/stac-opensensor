@@ -3,11 +3,13 @@
 // The host part is the root Catalog, the year and month Catalogs of each Thing, their README.md and AGENTS.md,
 // and the Thing thumbnail. fixtures/host.json holds the root Catalog id, title and description.
 // The files are committed. Run `node scripts/make-examples.mjs` only to change them, then review the diff.
+// A committed coordinate or thumbnail that is the same under scripts/committed.mjs stays, so any platform leaves no diff.
 // scripts/check-profile.mjs rebuilds every file the same way and fails on any difference.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { buildCollection, buildItem, earliest, latestFile, microsOf, windowOf } from './canonical.mjs';
+import { settled } from './committed.mjs';
 import {
   buildRootCatalog, buildThingCatalogs, latestEnd, renderCatalogAgents, renderCatalogReadme, renderCollectionAgents,
   renderCollectionReadme, renderThumbnail, polygonsOfItems,
@@ -85,5 +87,5 @@ export const exampleFiles = () => {
 };
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
-  for (const [path, body] of exampleFiles()) write(path, body);
+  for (const [path, body] of exampleFiles()) write(path, settled(path, body));
 }

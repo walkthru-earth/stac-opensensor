@@ -1,12 +1,14 @@
 // Writes fixtures/golden/ from the JSON fixtures, one Parquet data file and its expected Item per Thing.
 // Each file has the board layout, the opensensor and geo keys, and the column types of its template.
 // The files are committed. Run `node scripts/make-golden.mjs` only to change the set, then review the diff.
+// A committed coordinate that is the same under scripts/committed.mjs stays, so any platform leaves no diff.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cellToLatLng } from 'h3-js';
 import { ByteWriter, parquetWrite } from 'hyparquet-writer';
 import { buildItem } from './canonical.mjs';
+import { settled } from './committed.mjs';
 import { readDataFile } from './parquet.mjs';
 
 const GOLDEN = 'fixtures/golden';
@@ -40,7 +42,11 @@ const valuesOf = (name, type, values) => {
   return values;
 };
 
-rmSync(GOLDEN, { recursive: true, force: true });
+const written = new Set();
+const write = (path, body) => {
+  writeFileSync(path, body);
+  written.add(path);
+};
 for (const dir of readdirSync('fixtures').filter((n) => n.startsWith('thing='))) {
   for (const name of readdirSync(join('fixtures', dir)).filter((n) => n.endsWith('.rows.json'))) {
     const fixture = read(join('fixtures', dir, name));
@@ -78,10 +84,16 @@ for (const dir of readdirSync('fixtures').filter((n) => n.startsWith('thing=')))
     const out = join(GOLDEN, footer.thing.board);
     mkdirSync(out, { recursive: true });
     const parquet = join(out, fixture.file.name);
-    writeFileSync(parquet, new Uint8Array(writer.getBuffer()));
+    write(parquet, new Uint8Array(writer.getBuffer()));
     const built = buildItem({ ...(await readDataFile(parquet)), template });
     if (built.none) throw new Error(`${name} gets no Item, ${built.none}`);
-    writeFileSync(parquet.replace(/\.parquet$/, '.json'), `${JSON.stringify(built.item, null, 2)}\n`);
+    const item = parquet.replace(/\.parquet$/, '.json');
+    write(item, settled(item, `${JSON.stringify(built.item, null, 2)}\n`));
     console.log(`${parquet} and its Item`);
   }
+}
+// A file of an earlier set goes.
+for (const entry of readdirSync(GOLDEN, { recursive: true, withFileTypes: true })) {
+  const path = join(entry.parentPath, entry.name);
+  if (entry.isFile() && !written.has(path)) rmSync(path);
 }
