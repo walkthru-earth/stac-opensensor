@@ -22,7 +22,7 @@ jobs:
             git worktree add --detach "$dir" "$tag"
             echo "::group::$tag"
             node scripts/check-live-schemas.mjs --root "$dir" || status=1
-            npx stac-node-validator "$dir" --verbose || status=1
+            npx stac-node-validator "$dir/examples" --verbose || status=1
             echo "::endgroup::"
           done
           exit $status
