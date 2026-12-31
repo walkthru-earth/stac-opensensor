@@ -152,6 +152,7 @@ npm test
   The compressed bytes of a PNG depend on the zlib of the Node build.
 - `npm run check-golden` runs offline. It runs `npm run canonical -- item` on every file in `fixtures/golden/`,
   expects its `<file>.json` with no differences, and checks the exit codes 1 and 2.
+  It also rebuilds a copy with other last bits, as another CPU gives them, and expects the same bytes.
 - `npm run check-query` runs offline. It runs [query-by-property.sql](docs/examples/query-by-property.sql) in DuckDB
   for every measured property of the golden files and expects the mean and row counts of their Items.
 - `npm run check-catalog` runs offline. It runs the catalog host job on a copy of `examples/` in a temporary folder.
@@ -169,7 +170,8 @@ Other scripts.
 - `node scripts/make-examples.mjs` rewrites `examples/`, then run `npm run format-examples`, which must leave no diff.
   It keeps a committed coordinate within `TOLERANCE` and a thumbnail with the same pixels, since arm64 and x64 round
   H3 coordinates differently. The test workflow checks this on both, see [scripts/committed.mjs](scripts/committed.mjs).
-- `node scripts/make-golden.mjs` rewrites `fixtures/golden/`. It keeps coordinates the same way, so a diff means a real change.
+- `node scripts/make-golden.mjs` rewrites `fixtures/golden/`. It keeps the coordinates of the Item
+  and the cell centres of the Parquet file the same way, so a diff means a real change.
 - `npm run format-examples` rewrites the examples in the validator's format. Run it after editing an example and commit the diff.
 - `npm run check-examples-live` validates against the published schemas and only proves released versions.
 - `npm run check-live-schemas` fetches each schema `$id` and each registry under `<version>/registry/`,

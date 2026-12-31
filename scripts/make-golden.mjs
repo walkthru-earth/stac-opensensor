@@ -1,14 +1,15 @@
 // Writes fixtures/golden/ from the JSON fixtures, one Parquet data file and its expected Item per Thing.
 // Each file has the board layout, the opensensor and geo keys, and the column types of its template.
 // The files are committed. Run `node scripts/make-golden.mjs` only to change the set, then review the diff.
-// A committed coordinate that is the same under scripts/committed.mjs stays, so any platform leaves no diff.
+// A committed coordinate that is the same under scripts/committed.mjs stays, in the Parquet file and in the Item,
+// so any platform leaves no diff.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cellToLatLng } from 'h3-js';
 import { ByteWriter, parquetWrite } from 'hyparquet-writer';
 import { buildItem } from './canonical.mjs';
-import { settled } from './committed.mjs';
+import { settled, settledPoints } from './committed.mjs';
 import { readDataFile } from './parquet.mjs';
 
 const GOLDEN = 'fixtures/golden';
@@ -57,13 +58,14 @@ for (const dir of readdirSync('fixtures').filter((n) => n.startsWith('thing=')))
     const names = [...Object.keys(fixture.rows), 'geometry'];
     // A fixture with every template column gives the board's own column order. A partial one ends with the geometry.
     if (names.length === types.size) names.sort((a, b) => [...types.keys()].indexOf(a) - [...types.keys()].indexOf(b));
-    const cells = fixture.rows.h3_cell_id;
+    const out = join(GOLDEN, footer.thing.board);
+    const parquet = join(out, fixture.file.name);
+    const points = await settledPoints(parquet, fixture.rows.h3_cell_id
+      .map((c) => (c === null ? null : { type: 'Point', coordinates: cellToLatLng(c).reverse() })));
     const columns = names.map((column) => {
       const type = types.get(column);
       if (!type) throw new Error(`${name} column ${column} is not in the template`);
-      const values = column === 'geometry'
-        ? cells.map((c) => (c === null ? null : { type: 'Point', coordinates: cellToLatLng(c).reverse() }))
-        : valuesOf(column, type, fixture.rows[column]);
+      const values = column === 'geometry' ? points : valuesOf(column, type, fixture.rows[column]);
       return { element: elementOf(column, type), source: { name: column, data: values } };
     });
     // The writer has no LZ4_RAW compressor, so the golden files are UNCOMPRESSED and the footer says so.
@@ -81,9 +83,7 @@ for (const dir of readdirSync('fixtures').filter((n) => n.startsWith('thing=')))
       ],
       createdBy: 'stac-opensensor scripts/make-golden.mjs',
     });
-    const out = join(GOLDEN, footer.thing.board);
     mkdirSync(out, { recursive: true });
-    const parquet = join(out, fixture.file.name);
     write(parquet, new Uint8Array(writer.getBuffer()));
     const built = buildItem({ ...(await readDataFile(parquet)), template });
     if (built.none) throw new Error(`${name} gets no Item, ${built.none}`);
