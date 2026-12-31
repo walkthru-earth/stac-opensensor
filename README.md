@@ -245,12 +245,13 @@ For contributions, please follow the
 
 ### Running tests
 
-The same checks that run on pull requests can run locally. You need `npm`, which comes with [node.js](https://nodejs.org/en/download/).
+The same checks that run on pull requests can run locally, on macOS and on Linux.
+You need `npm`, which comes with [node.js](https://nodejs.org/en/download/). Use the LTS version, as the pull request checks do.
 
 Install everything once from the root of this repository.
 
 ```bash
-npm install
+npm ci
 ```
 
 Then run the checks.
@@ -266,6 +267,7 @@ After a release, `npm run check-examples-live` validates the examples against th
 `npm run check-live-schemas` checks that each schema `$id` URL serves the bytes of its repo file.
 Both need network, so `npm test` leaves them out.
 To format the examples, run `npm run format-examples`.
+`npm run check-catalog-s3` also needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which runs on both systems.
 To check a writer, `npm run --silent canonical -- item <file.parquet>` prints the canonical Item of a board data file,
 and `npm run --silent canonical -- compare <a.json> <b.json>` lists where two Items differ.
 `--silent` keeps npm's banner out of the printed JSON.
