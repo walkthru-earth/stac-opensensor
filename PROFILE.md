@@ -3,10 +3,10 @@
 | Item | Value |
 | --- | --- |
 | Title | OpenSensor Thing Profile |
-| Profile schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/profile.json> |
-| Template schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/template.json> |
-| Footer schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/footer.json> |
-| Version | 0.2.0 |
+| Profile schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.1/profile.json> |
+| Template schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.1/template.json> |
+| Footer schema | <https://walkthru-earth.github.io/stac-opensensor/v0.2.1/footer.json> |
+| Version | 0.2.1 |
 
 The [extension](README.md) defines fields. This profile fixes how a whole catalog of Things uses them,
 so any client can read any Thing without guessing.
@@ -25,13 +25,26 @@ STAC validators then check the profile like any other extension.
 
 ## Versioning
 
-The extension schema, the profile schema, the template schema and the footer share one version, now 0.2.0.
+The extension schema, the profile schema, the template schema and the footer share one version, now 0.2.1.
 The template carries it as `template_version` and the footer as `version`.
 While the version is 0.x, a minor bump is a breaking change.
 Readers compare the major and minor parts and refuse a pair they do not know. A patch bump never breaks a reader.
+So every 0.2.x is readable by a reader of 0.2. A later patch only adds what a reader can do without, such as an optional field.
 Once a version is published, its schema files are never edited in place. A fix ships as a new version.
 The schemas use the `$id` host `walkthru-earth.github.io`, which answers with a 301 redirect to `walkthru.earth`, the organization's own domain.
 The `$id` stays as it is. Validators follow the redirect and fetch the same bytes.
+
+| Rule | Level |
+| --- | --- |
+| A reader takes every patch of a minor it knows, also one later than its own, and ignores a field it does not know | MUST |
+| A File Item names in `stac_extensions` the version in the footer of its own file | MUST |
+| A Thing Collection names there the version in the footer of its [latest file](#writers) | MUST |
+| The OpenSensor extension and this profile have the same version in one document | MUST |
+| A checker checks a document with the schemas of its own version or of a later patch of the same minor | MUST |
+
+A store can hold files of several patches, since a finished file never changes. Each keeps the version of its time.
+From 0.2.1 the schemas take the address of every patch of their minor. Those of 0.2.0 take only their own address and no field
+they do not know, so a checker that has only them cannot check a later patch. That is no error of the document.
 
 ## Layers
 
@@ -40,7 +53,7 @@ One Thing is described by three layers. Each layer has one owner.
 | Layer | Owner | Where | Holds |
 | --- | --- | --- | --- |
 | Board template | Firmware build | Firmware repo, `docs/shared/templates/<board>/<dict>.json` at a pinned commit | Columns and their meaning, sample interval, instruments, LIVE keys, protocol floor |
-| Thing Collection | The board, see [Writers](#writers) | `thing=<uuid>/collection.json` | Template columns, mobility, location extent, partitions, license and links |
+| Thing Collection | The board, see [Writers](#writers) | `thing=<uuid>/collection.json` | Template columns, mobility, placement, location extent, partitions, license and links |
 | Display hints | Template, owner config, [property registry](registry) | Column fields, `opensensor:primary`, `registry/` | Column titles in each language, decimals, group, main metric, health scale |
 
 The board template is plain JSON, not STAC. A firmware build generates it, and its SHA-256 is the descriptor digest.
@@ -331,7 +344,7 @@ The board fills the Thing Collection from four sources.
 | Source | Fields |
 | --- | --- |
 | Template | `item_assets.data` columns with their display hints, `table:primary_datetime`, `table:primary_geometry`, `keywords`, `instruments`, `opensensor:sample_interval_s`, `opensensor:primary`, `opensensor:scales`, the dictionary link |
-| Footer of the latest file | `id` from `thing.id`, `opensensor:mobility`, the template link `href` and `file:checksum` |
+| Footer of the latest file | `id` from `thing.id`, `opensensor:mobility`, `opensensor:placement`, the version in `stac_extensions`, the template link `href` and `file:checksum` |
 | Upload ledger | `extent`, the union of uploaded Item boxes and the earliest uploaded `start_datetime`, `updated`, the latest uploaded `end_datetime`, and the year child links |
 | Owner config | `title`, `description`, `providers`, contacts, the upload `target` that gives `partition:glob` and `storage:schemes`, `source_url` for the `via` link of a mirror, column display hints, `opensensor:primary`, `opensensor:scales` |
 
@@ -379,12 +392,13 @@ Every rule fits an ESP32-S3. Each needs one pass over the rows, sums in doubles 
 | `mean` | The sum of counted values in row order ÷ their count, rounded to 2 decimals |
 | `valid_percent` | 100 × counted rows ÷ `table:row_count`, rounded to 2 decimals. A column with no counted row has only `valid_percent` `0` |
 | Rounding | Half away from zero, sign(v) × floor(\|v\| × 100 + 0.5) ÷ 100 in doubles, each operation rounded on its own with no fused multiply add. C and Kotlin Native builds use `-ffp-contract=off` |
-| Item `stac_extensions` | Table, File, Grid for a fixed Thing only, Anonymized Location, the OpenSensor extension, this profile, in that order |
+| Item `stac_extensions` | Table, File, Grid for a fixed Thing only, Anonymized Location, the OpenSensor extension, this profile, in that order. The last two in the footer `version` |
 | Item `links` | `root`, `parent` to `../catalog.json`, `collection`, in that order, each with type `application/json` |
 | Item data asset | `href`, `type` `application/vnd.apache.parquet`, `roles` `["data"]`, `title` `Parquet data file`, `description` `One rotation window of the Thing samples, one row per sample, with a native GEOMETRY point column.`, `file:size`, `file:checksum`, `table:row_count` and the statistics |
-| Item properties | `datetime`, `start_datetime`, `end_datetime`, `opensensor:mobility`, `opensensor:sample_interval_s`, `opensensor:boot_id`, `opensensor:sequence_range`, `opensensor:file_counter`, `grid:code` for a fixed Thing, `anon:size`, `anon:warning` |
+| Item properties | `datetime`, `start_datetime`, `end_datetime`, `opensensor:mobility`, `opensensor:placement` when it is known, `opensensor:sample_interval_s`, `opensensor:boot_id`, `opensensor:sequence_range`, `opensensor:file_counter`, `grid:code` for a fixed Thing, `anon:size`, `anon:warning` |
+| `opensensor:placement` of an Item and a Collection | The footer `thing.placement` of a fixed Thing, left out when the footer has none. Left out for a moving Thing |
 | Geometry | The steps in [File Item](#file-item). H3 C 4.5.0 is the reference, the version the firmware vendors and h3-js 4.5.0 wraps |
-| Collection `stac_extensions` | Table, CF, Classification, File, Partition, Storage v2.0.0 when the target has a scheme, Contacts when the owner gives a contact, Portolan v0.3.0, the OpenSensor extension, this profile, in that order |
+| Collection `stac_extensions` | Table, CF, Classification, File, Partition, Storage v2.0.0 when the target has a scheme, Contacts when the owner gives a contact, Portolan v0.3.0, the OpenSensor extension, this profile, in that order. The last two in the footer `version` |
 | Collection `title` and `description` | The owner's, else the template `title` and `A <mobility> Thing, <template title>. Each Item is one Parquet file of <interval> second samples.` |
 | Collection `providers` | The owner's providers in the owner's order, with the one `host` provider moved last |
 | Collection `updated` | The latest uploaded `end_datetime`, compared as int64 microseconds |
@@ -418,6 +432,7 @@ A null or zero `h3_cell_id` is not located.
 | `license`, `keywords` and `instruments` are set | MUST |
 | `opensensor:sample_interval_s` is set | MUST |
 | `opensensor:mobility` is set, the same value as `thing.mobility` in the footer of the [latest file](#writers) | MUST |
+| `opensensor:placement` is the same as `thing.placement` in the footer of the latest file, and left out when that has none, see [Placement](#placement) | MUST |
 | `stac_extensions` lists the Partition extension v1.0.0 and the fields in [Partitions](#partitions) are set | MUST |
 | `providers` holds the Thing's owner as `producer` and the data host as `host` | MUST |
 | The owner's point of contact uses the [Contacts](https://github.com/stac-extensions/contacts) extension | MAY |
@@ -891,6 +906,7 @@ and is found only by listing the partition.
 | `collection` names the Thing | MUST |
 | `id` is `YYYY-MM-DD_<file>` | MUST |
 | `opensensor:mobility` is set, the same value as `thing.mobility` in the footer of its own file. It can differ from the Collection, see [Change of mobility](#change-of-mobility) | MUST |
+| `opensensor:placement` is the same as `thing.placement` in the footer of its own file, and left out when that has none, see [Placement](#placement) | MUST |
 | A fixed Thing's geometry is its H3 cell polygon, and `grid:code` is `H3-` plus the 15 character cell | MUST |
 | A moving Thing's geometry is the union of the H3 cells its rows visited, a Polygon or MultiPolygon, with no `grid:code` | MUST |
 | Every cell is resolution 8 | MUST |
@@ -1029,6 +1045,35 @@ A reader that wants only the data of fixed Things MUST filter by File Item and n
 files from a time when the Thing was moving, and one that says `moving` can hold files of a fixed place.
 A file with no Item has the value in its footer, `thing.mobility`.
 
+### Placement
+
+Air indoors and air outdoors are not the same thing to measure, so a fixed Thing says which one it is in, since 0.2.1.
+The value is `indoor` or `outdoor`. It is `thing.placement` in the footer, and `opensensor:placement` in the File Item and the Collection.
+It is outdoors when the open air reaches it all the time, also under a roof.
+An open balcony is outdoors, and a balcony closed with glass is indoors.
+
+| Rule | Level |
+| --- | --- |
+| The value comes from the owner. A writer that does not know it leaves the field out and writes no word for it | MUST |
+| A reader treats a missing field as not known. It does not guess it, and does not count such a Thing as outdoors | MUST |
+| A moving Thing has no placement, in no document | MUST |
+| A footer, an Item or a Collection with a placement has version 0.2.1 or later, since the schemas of 0.2.0 refuse the field | MUST |
+| A board starts a new file when the placement changes, so one file has one placement | MUST |
+| A new cell ends the old answer, unless the same change brings a new one | MUST |
+| A change to `moving` ends the answer. Back at `fixed` it is not known until the owner is asked again | MUST |
+| A checker reports another word, or any word for a moving Thing, as an error | MUST |
+| A checker reports an Item whose placement differs from the footer of its own file as an error, also when only one of them has it | MUST |
+| A checker reports a Collection whose placement differs from the footer of the latest file as a warning and not as an error | MUST |
+| A checker reports nothing when any other Item or footer differs from the Collection | MUST |
+| A checker says that a fixed Thing of 0.2.1 or later has no placement, as information and not as a warning | MAY |
+
+A change within one window gives a second file, such as `data_1300_02` after `data_1300`. Each row keeps what was true when it was measured.
+Like the mobility, the Collection says what its latest file says. A reader that wants only outdoor data MUST filter by File Item
+and not by Collection, and a file with no Item has the value in its footer.
+A change in the same cell is no move, so it starts no new stay, see [Location](#location).
+The two words are those of `typeofLocation` in the FIWARE Smart Data Models. STAC, SensorThings and CF have no field for it.
+The value has no column, since it is one for a whole file.
+
 ## Conventions
 
 These choices hold for every Thing.
@@ -1077,8 +1122,8 @@ A file stands alone, so a writer can build its Thing Collection and Item from th
 
 | Field | Type | Description |
 | --- | --- | --- |
-| version | string | **REQUIRED**. The shared version, `0.2.` then the patch, such as `"0.2.0"`, see [Versioning](#versioning) |
-| thing | object | **REQUIRED**. `id` (the Thing UUID), `device_id`, `board` (the slug used in template paths), `mobility` (`fixed` or `moving`), and optional `deployment_id` |
+| version | string | **REQUIRED**. The shared version, `0.2.` then the patch, such as `"0.2.1"`, see [Versioning](#versioning) |
+| thing | object | **REQUIRED**. `id` (the Thing UUID), `device_id`, `board` (the slug used in template paths), `mobility` (`fixed` or `moving`), and optional `placement` (`indoor` or `outdoor`, see [Placement](#placement)) and `deployment_id` |
 | firmware | object | **REQUIRED**. `version`, `schema` and `boot_id` (32 hex characters) |
 | dictionary | object | **REQUIRED**. `sha256` equals `firmware.dict` in the template, plus optional `version` and `uri` |
 | template | object | **REQUIRED**. `href`, an immutable URL, and `sha256`, the SHA-256 of the exact template bytes, equal to the template link `file:checksum` without `1220` |
@@ -1137,7 +1182,7 @@ Firmware and app docs cite this profile by its full 40 character commit.
 | Field | Type | Description |
 | --- | --- | --- |
 | type | `"OpenSensorTemplate"` | **REQUIRED** |
-| template_version | string | **REQUIRED**. `0.2.` then the patch, such as `"0.2.0"` |
+| template_version | string | **REQUIRED**. `0.2.` then the patch, such as `"0.2.1"` |
 | id | string | **REQUIRED**. Firmware schema name, such as `cores3-telemetry-v7` |
 | title | string | Board and sensor names |
 | keywords | \[string] | Search terms, copied to the Collection |
@@ -1184,6 +1229,7 @@ The app catalog differs by place.
 Setup step ids are `name`, `location`, `mobility`, `site`, `wifi`, `pairing` and `lan`.
 Settings section ids are `location`, `site`, `wifi`, `pairing`, `lan`, `bonds` and `sensor`, the sensor identity card in Device settings.
 `name` and `mobility` are setup only, and a settings section MUST NOT use them.
+The app asks for the [placement](#placement) of a fixed Thing with its location, so it has no id of its own.
 `bonds` and `sensor` are settings only, and a setup step MUST NOT use them.
 A catalog step or section reuses the app's own screen. It MAY omit `label` and MUST NOT list `keys`.
 A board's own step or section MUST carry `label`, and SHOULD carry `label_i18n` for each language it supports.

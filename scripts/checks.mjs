@@ -15,7 +15,7 @@ export const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const readRepo = (path) => read(new URL(path, repo));
 
-export const base = 'https://walkthru-earth.github.io/stac-opensensor/v0.2.0/';
+export const base = 'https://walkthru-earth.github.io/stac-opensensor/v0.2.1/';
 const ajv = new Ajv({ allErrors: true, strict: false });
 addFormats(ajv);
 for (const name of ['schema', 'profile', 'template', 'footer', 'registry']) {
@@ -28,6 +28,19 @@ export const schemas = {
   registry: ajv.getSchema(`${base}registry.json`),
   extension: ajv.getSchema(`${base}schema.json`),
   boardRegistry: ajv.getSchema(`${base}registry.json#/definitions/boardRegistry`),
+};
+// The versions of the OpenSensor schemas that a document names. The schemas take any patch of their minor.
+export const versionsOf = (doc) => [...new Set((doc.stac_extensions ?? [])
+  .map((e) => /^https:\/\/walkthru-earth\.github\.io\/stac-opensensor\/v([0-9.]+)\/(?:schema|profile)\.json$/.exec(e)?.[1])
+  .filter((v) => v !== undefined))];
+// Placement came with 0.2.1. The schemas of 0.2.0 refuse it in an Item and a Collection, so its footer has none either.
+const placementErrors = (version, placement) => (version === '0.2.0' && placement !== undefined
+  ? ['placement came with 0.2.1, and this is a document of version 0.2.0'] : []);
+// An Item or a Collection is of one version, the one of the footer it is built from.
+export const documentVersionErrors = (doc) => {
+  const versions = versionsOf(doc);
+  return [...(versions.length > 1 ? [`stac_extensions names two versions of the OpenSensor schemas, ${versions.join(' and ')}`] : []),
+    ...placementErrors(versions[0], (doc.properties ?? doc)['opensensor:placement'])];
 };
 export const schemaErrors = (validate, doc) => (validate(doc) ? [] : [ajv.errorsText(validate.errors)]);
 
@@ -218,6 +231,7 @@ export const footerErrors = (doc, columnRegistry) => {
   if (schema.length > 0) return schema;
   const prefixes = doc.sensors.map((s) => s.prefix);
   const errors = new Set(prefixes).size === prefixes.length ? [] : ['two sensors have the same prefix'];
+  errors.push(...placementErrors(doc.version, doc.thing.placement));
   for (const prefix of prefixes) {
     if (!Object.keys(columnRegistry.columns).some((name) => name.startsWith(prefix))) {
       errors.push(`prefix ${prefix} starts no column of registry/columns.json`);
@@ -444,7 +458,7 @@ export const itemErrors = (file, doc) => {
   if (before(doc.properties?.end_datetime, doc.properties?.start_datetime)) {
     errors.push('end_datetime is before start_datetime');
   }
-  errors.push(...slotErrors(doc));
+  errors.push(...slotErrors(doc), ...documentVersionErrors(doc));
   return [...errors, ...itemLinkErrors(doc)];
 };
 // The rules of the name and its fields that profile.json cannot hold.
@@ -631,7 +645,7 @@ export const validateDocument = (file, doc, regs) => {
     'board registry': () => schemaErrors(schemas.boardRegistry, doc),
     'column registry': () => columnRegistryErrors(doc, regs.registry),
     collection: () => afterSchema([...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)], () => [...hintErrors(doc, regs.scaleRegistry),
-      ...columnErrors(doc), ...registryErrors(doc, regs.registry), ...portolanErrors(doc)]),
+      ...columnErrors(doc), ...registryErrors(doc, regs.registry), ...portolanErrors(doc), ...documentVersionErrors(doc)]),
     item: () => itemErrors(file, doc),
     catalog: () => catalogErrors(doc),
     footer: () => footerErrors(doc, regs.columnRegistry),

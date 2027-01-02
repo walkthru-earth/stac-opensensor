@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://walkthru-earth.github.io/stac-opensensor/v0.2.0/footer.json#",
+  "$id": "https://walkthru-earth.github.io/stac-opensensor/v0.2.1/footer.json#",
   "title": "OpenSensor Parquet footer",
   "description": "Value of the single `opensensor` key in a Parquet file's key-value metadata, as compact UTF-8 JSON. Modelled on the GeoParquet `geo` key. Holds no location, the rows and the standard `geo` key carry it. Not a STAC document. Every object stays open to new members, and readers ignore members they do not know.",
   "type": "object",
@@ -37,7 +37,18 @@
         },
         "mobility": {
           "enum": ["fixed", "moving"]
+        },
+        "placement": {
+          "description": "Whether a fixed Thing is indoors or outdoors, as it was for this file, since 0.2.1. Left out when it is not known. A moving Thing has none.",
+          "enum": ["indoor", "outdoor"]
         }
+      },
+      "if": {
+        "properties": { "mobility": { "const": "moving" } },
+        "required": ["mobility"]
+      },
+      "then": {
+        "not": { "required": ["placement"] }
       }
     },
     "firmware": {

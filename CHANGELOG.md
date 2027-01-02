@@ -19,9 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files of a moving Thing can be published later than they were made, and what that means for a reader. A store can answer HTTP 429
   with the code `ObjectTooEarly` and a `NotBefore` time, and the board offers the file again from then on. Informative.
   No schema, template or document changes.
+- Indoors or outdoors, for a fixed Thing, OD-2027-01-02-1. The footer has `thing.placement`, and a File Item and a Collection have
+  `opensensor:placement`, each `indoor` or `outdoor`. No field means not known. A moving Thing has none. An Item has that of its own
+  footer, and a Collection that differs from its latest file is a warning. The CrowPanel example is `indoor`, and the CoreS3 example
+  has no answer. See [Placement](PROFILE.md#placement).
 
 ### Changed
 
+- The version is 0.2.1, as the schemas take a new optional field. Every 0.2.x is readable by a reader of 0.2, and the templates of
+  0.2.0 stay valid. The v0.2.0 schemas at their address do not change.
+- A File Item names the version in the footer of its own file, and a Collection that of its latest file. So the files of 0.2.0 keep
+  their documents. The schemas take the address of every patch of 0.2, where those of 0.2.0 take only their own.
+  A checker that has only the v0.2.0 schemas has to move to these before a board writes 0.2.1.
+- The builder refuses a footer of another minor version. Before, it gave an Item that named the version of the builder.
 - `opensensor:mobility` of a File Item equals `thing.mobility` in the footer of its own file, and no longer the Collection.
   The Collection names the mobility of its latest file, and a difference there is a warning and not an error, OD-2027-01-01-2.
   A reader that wants only fixed data filters by File Item and not by Collection. No schema, template or document changes.

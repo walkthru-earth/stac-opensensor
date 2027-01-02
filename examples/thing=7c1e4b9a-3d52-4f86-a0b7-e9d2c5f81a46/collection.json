@@ -9,8 +9,8 @@
     "https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json",
     "https://stac-extensions.github.io/storage/v2.0.0/schema.json",
     "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
-    "https://walkthru-earth.github.io/stac-opensensor/v0.2.0/schema.json",
-    "https://walkthru-earth.github.io/stac-opensensor/v0.2.0/profile.json"
+    "https://walkthru-earth.github.io/stac-opensensor/v0.2.1/schema.json",
+    "https://walkthru-earth.github.io/stac-opensensor/v0.2.1/profile.json"
   ],
   "id": "7c1e4b9a-3d52-4f86-a0b7-e9d2c5f81a46",
   "title": "Cairo bike sensor",

@@ -19,6 +19,7 @@ import { readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, copy
 import { deflateSync, inflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import { dirname, join, basename, relative } from 'node:path';
 import {
   polygonToCells, cellsToMultiPolygon, cellToLatLng, cellToParent, cellToCenterChild, getResolution, gridDisk, isValidCell,
@@ -179,7 +180,7 @@ const latestOf = (mine) => latestFile(mine.map(fileOf)).entry;
 // The examples hold every uploaded Item, so the ledger is the union of their boxes and their earliest start.
 // The start is the earliest instant, so 13:00:00Z comes before 13:00:00.5Z although it sorts after it as text.
 // Another mobility than that of the latest file is only a warning, since a reader can see a new file before the new Collection.
-// The rest is then compared under the mobility the Collection names, which its default description holds too.
+// The placement is the same. The rest is then compared under the mobility and the placement the Collection names, which its default description holds too.
 const rebuildCollection = (doc, items, warnOf = (message) => warn(doc.id, message)) => {
   const owner = ownerOf(doc.id);
   const mine = items.filter(([, item]) => item.collection === doc.id);
@@ -187,7 +188,9 @@ const rebuildCollection = (doc, items, warnOf = (message) => warn(doc.id, messag
   const latest = latestOf(mine)[2].footerDoc;
   const mobility = doc['opensensor:mobility'];
   if (mobility !== latest.thing.mobility) warnOf('opensensor:mobility differs from thing.mobility in the footer of the latest file');
-  const footer = { ...latest, thing: { ...latest.thing, mobility } };
+  const placement = doc['opensensor:placement'];
+  if (placement !== latest.thing.placement) warnOf('opensensor:placement differs from thing.placement in the footer of the latest file');
+  const footer = { ...latest, thing: { ...latest.thing, mobility, placement } };
   const entry = templates.get(`1220${footer.template?.sha256}`);
   if (!entry) return ['the footer names no template in templates/'];
   const boxes = mine.map(([, item]) => item.bbox);
@@ -216,6 +219,12 @@ const checkItem = (file, doc, collection, footer) => {
   // Not the Collection, which names the mobility of the latest file and not of this one.
   if (props['opensensor:mobility'] !== footer.thing.mobility) {
     errors.push('opensensor:mobility differs from thing.mobility in the footer of its own file');
+  }
+  if (props['opensensor:placement'] !== footer.thing.placement) {
+    errors.push('opensensor:placement differs from thing.placement in the footer of its own file');
+  }
+  for (const named of shared.versionsOf(doc).filter((v) => v !== footer.version)) {
+    errors.push(`names version ${named}, not ${footer.version} as the footer of its own file`);
   }
   // HHMM and the partition come from the rotation window that holds the earliest row, as the board writes them.
   const start = new Date(props.start_datetime);
@@ -800,6 +809,144 @@ const noItem = {
   const ahead = warningsOf({ ...collection, 'opensensor:mobility': 'moving' }, items);
   mustFail(file, 'a moving Collection whose latest file is fixed', ahead.warnings, 'footer of the latest file');
   report(file, ahead.errors.map((e) => `a Collection ahead of its latest file is an error and not a warning, ${e}`));
+}
+
+// Placement, indoor or outdoor, for a fixed Thing only. Like the mobility, an Item has that of its own footer and the
+// Collection that of the latest file. No field means not known.
+{
+  const ITEM = 'opensensor:placement differs from thing.placement in the footer of its own file';
+  const LATEST = 'opensensor:placement differs from thing.placement in the footer of the latest file';
+  const [file, item, fixture] = itemOf('fixed');
+  const collection = collectionOf(file, item);
+  const { doc: template } = templates.get(`1220${fixture.footerDoc.template.sha256}`);
+  const single = (path, doc) => shared.validateDocument(path, doc, { registry, scaleRegistry, columnRegistry }).errors;
+  const footerOf = (placement, mobility = 'fixed', of = version) => {
+    const { placement: own, ...thing } = fixture.footerDoc.thing;
+    return { ...fixture.footerDoc, version: of, thing: { ...thing, mobility, ...(placement ? { placement } : {}) } };
+  };
+  // The same Thing in this window or another one, with another answer.
+  const fileWith = (footerDoc, minutes = 0) => {
+    const other = { ...structuredClone(fixture), footerDoc };
+    other.rows.event_time_utc_us = other.rows.event_time_utc_us.map((t) => t + minutes * 60e6);
+    other.file.name = `data_${hhmmOf(windowOf(Math.min(...other.rows.event_time_utc_us), footerDoc.file.rotation_interval_s))}.parquet`;
+    const built = buildItem({ file: other.file, rows: other.rows, footer: footerDoc, template });
+    return [built.path, built.item, other];
+  };
+  const with_ = (doc, placement) => {
+    const { 'opensensor:placement': own, ...rest } = doc;
+    return placement ? { ...rest, 'opensensor:placement': placement } : rest;
+  };
+  const itemWith = (doc, placement) => ({ ...doc, properties: with_(doc.properties, placement) });
+  // Of any version, since another answer does not change what the Collection is built from otherwise.
+  const warningsOf = (doc, list) => {
+    const warnings = [];
+    const errors = rebuildCollection(doc, list, (message) => warnings.push(message)).filter((e) => e.includes('placement'));
+    return { warnings, errors };
+  };
+
+  for (const placement of ['indoor', 'outdoor', undefined]) {
+    const what = placement ?? 'no';
+    const footerDoc = footerOf(placement);
+    const [path, built, own] = fileWith(footerDoc);
+    report(file, checkFooter(footerDoc).map((e) => `a footer with ${what} placement fails, ${e}`));
+    report(file, [...checkItem(file, built, collection, footerDoc), ...rebuildItem(file, built, own), ...single(path, built)]
+      .map((e) => `an Item with ${what} placement fails, ${e}`));
+    if (built.properties['opensensor:placement'] !== placement || 'opensensor:placement' in built.properties !== (placement !== undefined)) {
+      report(file, [`the builder gives an Item with ${what} placement ${built.properties['opensensor:placement']}`]);
+    }
+    const doc = with_(collection, placement);
+    report(file, [...checkCollection(collections.get(doc.id)[0], doc), ...single('collection.json', doc)]
+      .map((e) => `a Collection with ${what} placement fails, ${e}`));
+    const { warnings, errors } = warningsOf(doc, [[file, built, own]]);
+    report(file, [...warnings, ...errors].map((e) => `a Collection like its latest file with ${what} placement gets a finding, ${e}`));
+    // Every other answer is an error in an Item and a warning in a Collection, also none where there is one.
+    for (const other of ['indoor', 'outdoor', undefined].filter((p) => p !== placement)) {
+      mustFail(file, `an Item with ${other ?? 'no'} placement whose own footer has ${what}`,
+        checkItem(file, itemWith(built, other), collection, footerDoc), ITEM);
+      const differs = warningsOf(with_(collection, other), [[file, built, own]]);
+      mustFail(file, `a Collection with ${other ?? 'no'} placement whose latest file has ${what}`, differs.warnings, LATEST);
+      report(file, differs.errors.map((e) => `a Collection with another placement is an error and not a warning, ${e}`));
+    }
+  }
+  // Only the latest file counts for the Collection.
+  const older = fileWith(footerOf('indoor'), -15);
+  const latest = fileWith(footerOf('outdoor'));
+  const moved = warningsOf(with_(collection, 'outdoor'), [older, latest]);
+  report(file, [...moved.warnings, ...moved.errors].map((e) => `a Collection with an older file of another placement gets a finding, ${e}`));
+  report(file, checkItem(older[0], older[1], with_(collection, 'outdoor'), older[2].footerDoc).filter((e) => e.includes('placement'))
+    .map((e) => `an older indoor Item under an outdoor Collection fails, ${e}`));
+
+  // No third word, and nobody writes that it is not known.
+  for (const word of ['unknown', 'balcony', 'Indoor', '', null, 1, true]) {
+    const what = JSON.stringify(word);
+    const footerDoc = footerOf('indoor');
+    footerDoc.thing.placement = word;
+    mustFail(file, `a footer with placement ${what}`, checkFooter(footerDoc), '/thing/placement');
+    const broken = structuredClone(item);
+    broken.properties['opensensor:placement'] = word;
+    mustFail(file, `an Item with placement ${what}`, single(file, broken), 'opensensor:placement');
+    mustFail(file, `a Collection with placement ${what}`, single('collection.json', { ...collection, 'opensensor:placement': word }),
+      'opensensor:placement');
+  }
+
+  // A moving Thing has none.
+  const [movingFile, movingItem, movingFixture] = itemOf('moving');
+  const movingCollection = collectionOf(movingFile, movingItem);
+  for (const placement of ['indoor', 'outdoor']) {
+    const footerDoc = structuredClone(movingFixture.footerDoc);
+    footerDoc.thing.placement = placement;
+    mustFail(movingFile, `a moving footer with ${placement} placement`, checkFooter(footerDoc), 'must NOT be valid');
+    mustFail(movingFile, `a moving Item with ${placement} placement`, single(movingFile, itemWith(movingItem, placement)), 'must NOT be valid');
+    mustFail(movingFile, `a moving Collection with ${placement} placement`, single('collection.json', with_(movingCollection, placement)),
+      'must NOT be valid');
+  }
+
+  // v0.2.0 has no placement, and its schemas refuse the field.
+  const first = `${major}.${minor}.0`;
+  if (first === '0.2.0') {
+    mustFail(file, 'a v0.2.0 footer with placement', checkFooter(footerOf('indoor', 'fixed', first)), 'came with 0.2.1');
+    const old = { ...itemWith(item, 'indoor'), stac_extensions: atVersion(item.stac_extensions, first) };
+    mustFail(file, 'a v0.2.0 Item with placement', single(file, old), 'came with 0.2.1');
+    const oldThing = { ...with_(collection, 'indoor'), stac_extensions: atVersion(collection.stac_extensions, first) };
+    mustFail(file, 'a v0.2.0 Collection with placement', single('collection.json', oldThing), 'came with 0.2.1');
+  }
+}
+
+// Every patch of the minor is readable, before and after this one. A document names the version of the footer it is built
+// from, so an Item that a board of 0.2.0 wrote stays as it is under a newer Collection.
+for (const patch of [`${major}.${minor}.0`, patchVersion, `${major}.${minor}.12`].filter((v) => v !== version)) {
+  const [file, item, fixture] = itemOf('moving');
+  const collection = collectionOf(file, item);
+  const { doc: template } = templates.get(`1220${fixture.footerDoc.template.sha256}`);
+  const regs = { registry, scaleRegistry, columnRegistry };
+  const footerDoc = { ...fixture.footerDoc, version: patch };
+  const own = { ...fixture, footerDoc };
+  const { item: built } = buildItem({ file: fixture.file, rows: fixture.rows, footer: footerDoc, template });
+  if (!isDeepStrictEqual(built.stac_extensions, atVersion(item.stac_extensions, patch))) {
+    report(file, [`a ${patch} footer gives an Item that names ${built.stac_extensions.slice(-2).join(' and ')}`]);
+  }
+  report(file, [...checkItem(file, built, collection, footerDoc), ...rebuildItem(file, built, own), ...shared.validateDocument(file, built, regs).errors]
+    .map((e) => `a ${patch} Item fails, ${e}`));
+  const old = { ...collection, stac_extensions: atVersion(collection.stac_extensions, patch) };
+  report(file, [...checkCollection(collections.get(collection.id)[0], old), ...shared.validateDocument('collection.json', old, regs).errors,
+    ...rebuildCollection(old, [[file, built, own]])].map((e) => `a ${patch} Collection fails, ${e}`));
+  mustFail(file, `a ${version} Item whose own footer says ${patch}`, checkItem(file, item, collection, footerDoc),
+    `names version ${version}, not ${patch}`);
+  const half = { ...item, stac_extensions: item.stac_extensions.map((e, i, all) => (i === all.length - 1 ? atVersion([e], patch)[0] : e)) };
+  mustFail(file, `an Item with the extension of ${version} and the profile of ${patch}`, shared.validateDocument(file, half, regs).errors,
+    'two versions');
+}
+// The builder refuses a footer of another minor, since it cannot know what a document of that version looks like.
+for (const other of [...otherMinors, undefined]) {
+  const [file, , fixture] = itemOf('fixed');
+  const { doc: template } = templates.get(`1220${fixture.footerDoc.template.sha256}`);
+  let refused = [];
+  try {
+    buildItem({ file: fixture.file, rows: fixture.rows, footer: { ...fixture.footerDoc, version: other }, template });
+  } catch (e) {
+    refused = [e.message];
+  }
+  mustFail(file, `an Item built from a footer of version ${other}`, refused, `footer version ${other}`);
 }
 
 const brokenCollections = {

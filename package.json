@@ -1,10 +1,10 @@
 {
   "name": "stac-opensensor",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "scripts": {
     "test": "npm run check-markdown && npm run check-examples && npm run check-profile && npm run check-golden && npm run check-query && npm run check-catalog",
     "check-markdown": "remark . -f -r .github/remark.yaml",
-    "check-examples": "stac-node-validator examples --lint --verbose --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.0/schema.json=./json-schema/schema.json --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.0/profile.json=./json-schema/profile.json",
+    "check-examples": "stac-node-validator examples --lint --verbose --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.1/schema.json=./json-schema/schema.json --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.1/profile.json=./json-schema/profile.json",
     "check-profile": "node scripts/check-profile.mjs",
     "check-golden": "node scripts/check-golden.mjs",
     "check-query": "node scripts/check-query.mjs",
@@ -14,7 +14,7 @@
     "check-live-schemas": "node scripts/check-live-schemas.mjs",
     "check-remote": "node scripts/check-remote.mjs",
     "check-columns": "node scripts/check-columns.mjs",
-    "format-examples": "stac-node-validator examples --format --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.0/schema.json=./json-schema/schema.json --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.0/profile.json=./json-schema/profile.json",
+    "format-examples": "stac-node-validator examples --format --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.1/schema.json=./json-schema/schema.json --schemaMap https://walkthru-earth.github.io/stac-opensensor/v0.2.1/profile.json=./json-schema/profile.json",
     "check-examples-live": "stac-node-validator examples --verbose",
     "canonical": "node scripts/canonical-cli.mjs",
     "set-version": "node scripts/set-version.mjs",

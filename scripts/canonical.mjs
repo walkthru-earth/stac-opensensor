@@ -5,7 +5,6 @@ import { cellsToMultiPolygon, getResolution, isValidCell } from 'h3-js';
 
 export const RESOLUTION = 8;
 export const TOLERANCE = 1e-9;
-const BASE = 'https://walkthru-earth.github.io/stac-opensensor/v0.2.0/';
 export const EXT = {
   table: 'https://stac-extensions.github.io/table/v1.3.0/schema.json',
   cf: 'https://stac-extensions.github.io/cf/v1.0.0/schema.json',
@@ -19,9 +18,17 @@ export const EXT = {
   // The newest published Portolan schema, and the one rashid 0.5.2 applies. The v0.4.0 draft on portolan-spec main
   // has the same rules but no published schema yet.
   portolan: 'https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json',
-  opensensor: `${BASE}schema.json`,
-  profile: `${BASE}profile.json`,
 };
+// The OpenSensor extension and this profile, in the version of the footer that a document is built from. So a file that
+// a board wrote before an update keeps the version of its time. Any patch of this minor is the same contract.
+const VERSION = "^0\\.2\\.[0-9]+$";
+const schemasOf = (footer) => {
+  if (!new RegExp(VERSION).test(footer.version)) throw new Error(`footer version ${footer.version} is not ${VERSION}`);
+  return ['schema', 'profile'].map((n) => `https://walkthru-earth.github.io/stac-opensensor/v${footer.version}/${n}.json`);
+};
+// The placement of a fixed Thing, left out when its owner was not asked. A moving Thing has none.
+const placementOf = ({ mobility, placement }) => (mobility === 'fixed' && placement !== undefined
+  ? { 'opensensor:placement': placement } : {});
 export const ANON_SIZE = 0.01;
 export const WARNING = {
   fixed: 'The geometry is the H3 cell chosen by the owner, not the device position.',
@@ -192,6 +199,7 @@ export const buildItem = ({ file, rows, footer, template }) => {
     start_datetime: rfc3339(start),
     end_datetime: rfc3339(end),
     'opensensor:mobility': mobility,
+    ...placementOf(footer.thing),
     'opensensor:sample_interval_s': footer.acquisition.sample_interval_ms / 1000,
     'opensensor:boot_id': footer.firmware.boot_id,
     'opensensor:sequence_range': [Math.min(...sequence), Math.max(...sequence)],
@@ -218,8 +226,8 @@ export const buildItem = ({ file, rows, footer, template }) => {
     item: {
       type: 'Feature',
       stac_version: '1.1.0',
-      stac_extensions: [EXT.table, EXT.file, ...(mobility === 'fixed' ? [EXT.grid] : []), EXT.anon, EXT.opensensor,
-        EXT.profile],
+      stac_extensions: [EXT.table, EXT.file, ...(mobility === 'fixed' ? [EXT.grid] : []), EXT.anon,
+        ...schemasOf(footer)],
       id,
       collection: thing,
       geometry,
@@ -388,7 +396,7 @@ export const buildCollection = ({ template, footer, owner, ledger }) => {
     stac_version: '1.1.0',
     stac_extensions: [EXT.table, EXT.cf, EXT.classification, EXT.file, EXT.partition,
       ...(target.schemes ? [EXT.storage] : []), ...(owner.contacts ? [EXT.contacts] : []), EXT.portolan,
-      EXT.opensensor, EXT.profile],
+      ...schemasOf(footer)],
     id: thing,
     title: titleOf(owner, template),
     description: descriptionOf(owner, template, footer.thing.mobility),
@@ -404,6 +412,7 @@ export const buildCollection = ({ template, footer, owner, ledger }) => {
     },
     'opensensor:sample_interval_s': template['opensensor:sample_interval_s'],
     'opensensor:mobility': footer.thing.mobility,
+    ...placementOf(footer.thing),
     ...(primary ? { 'opensensor:primary': primary } : {}),
     'partition:scheme': 'hive',
     'partition:strategy': 'temporal',

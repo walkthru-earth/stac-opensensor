@@ -1,11 +1,12 @@
 # Decisions
 
 This file is the decision register for the OpenSensor spec.
-It lists what was decided, what was replaced and what is still open, as of 2027-01-01.
+It lists what was decided, what was replaced and what is still open, as of 2027-01-02.
 New decisions go at the top of the first table.
 
 These sources feed it.
 
+- The owner decisions of 2027-01-02, id `OD-2027-01-02-1`.
 - The owner decisions of 2027-01-01, ids `OD-2027-01-01-1` to `OD-2027-01-01-3`.
 - The owner decisions of 2026-12-31, id `OD-2026-12-31-1`.
 - The owner decisions of 2026-12-30, id `OD-2026-12-30-1`.
@@ -30,6 +31,12 @@ Status words mean the following.
 | superseded | Replaced by the row named in the note. |
 | closed | A question that has its answer. |
 | open | Still needs an owner answer. Listed again under [Open questions](#open-questions). |
+
+## Owner decisions of 2027-01-02
+
+| Id | Decision | Status |
+| --- | --- | --- |
+| OD-2027-01-02-1 | A fixed Thing says whether it is indoors or outdoors, and the setup asks for it. The owner asked for this. A value means another thing in a room than in the street. The footer has `thing.placement`, and the File Item and the Collection have `opensensor:placement`, with `indoor` or `outdoor`. The owner agreed on 2027-01-02 where the line is, which stands only in [Placement](../PROFILE.md#placement), and that there is no third word. No field means not known. A word for it was not taken, since a missing field already says it, and a default was not taken, since it would make a guess look like an answer. A moving Thing has none. It works like the mobility of OD-2027-01-01-2, so an Item has that of its own footer and the Collection that of its latest file. A new cell or a change to `moving` ends the answer. A column was not taken, since it is one value for a whole file. The field is optional, so it is a patch, 0.2.1, and every 0.2.x is readable by a reader of 0.2. The templates of 0.2.0 stay until the firmware gives new ones. The schemas of 0.2.0 take no other version, so the validator and the registry take 0.2.1 before a board writes it. | decided, not released, needs the validator, the registry, the firmware and the app |
 
 ## Owner decisions of 2027-01-01
 

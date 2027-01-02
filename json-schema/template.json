@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://walkthru-earth.github.io/stac-opensensor/v0.2.0/template.json#",
+  "$id": "https://walkthru-earth.github.io/stac-opensensor/v0.2.1/template.json#",
   "title": "OpenSensor Board Template",
   "description": "What a firmware build knows about its columns, keyed by the dictionary digest. Not a STAC document.",
   "type": "object",

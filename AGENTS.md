@@ -104,6 +104,11 @@ See [PROFILE.md](PROFILE.md#writers).
 - `storage:schemes` says where people read. A generic target with `public_endpoint` never publishes its upload `endpoint`.
 - A File Item has one form. Its `parent` is `../catalog.json` and its data asset has a `title` and a `description`.
 - An Item has the mobility of its own footer, the Collection that of its latest file. The second is a warning in a checker (OD-2027-01-01-2).
+- `opensensor:placement` is `indoor` or `outdoor` and only for a fixed Thing. No field means not known, and nobody fills it in.
+  An Item has that of its own footer, the Collection that of its latest file. What counts as outdoors stands only in
+  [PROFILE.md](PROFILE.md#placement) (OD-2027-01-02-1).
+- Every 0.2.x is readable by a reader of 0.2. An Item names the version in the footer of its own file, so never check that it is
+  the version of this repo.
 - A board steps over a file only on HTTP 400 with the code `ObjectNotAccepted`. Any other 400, 401 or 403 never skips a file (OD-2027-01-01-3).
 - A fixed Item lists Grid and sets `grid:code`. A moving Item leaves Grid out and its geometry is the union of its cells.
 - Template bytes are minified with no final newline and are never reformatted, so their SHA-256 stays stable.
