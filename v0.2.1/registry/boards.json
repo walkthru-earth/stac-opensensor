@@ -1,0 +1,46 @@
+{
+  "$schema": "https://walkthru-earth.github.io/stac-opensensor/v0.2.1/registry.json",
+  "type": "OpenSensorBoardRegistry",
+  "boards": {
+    "elecrow-crowpanel-epaper-42": {
+      "vendor": "ELECROW",
+      "model": "CrowPanel ESP32-S3 4.2 inch E-paper HMI v1.2",
+      "title": "ELECROW CrowPanel ESP32-S3 4.2 inch E-paper HMI v1.2 with Sensirion SEN63C",
+      "home": "https://github.com/walkthru-earth/opensensor-space-firmware/tree/main/docs/shared/templates/elecrow-crowpanel-epaper-42",
+      "first_template": {
+        "sha256": "70026c8c0f79b2fbce6d01e95e02851408d4c3119df7a9876287f76b2088b75e",
+        "href": "https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/d0b1ae8b018d7f68b57044978b5bea94c6fcad3b/docs/shared/templates/elecrow-crowpanel-epaper-42/4d346d345f8035bdf6e51f88e28e182223ef916e125bb33f7febc8e03907ed12.json"
+      }
+    },
+    "m5stack-cores3": {
+      "vendor": "M5Stack",
+      "model": "CoreS3",
+      "title": "M5Stack CoreS3 with Plantower PMSA003, Bosch Sensortec BMI270 and BMM150, and Lite-On LTR-553ALS-WA",
+      "home": "https://github.com/walkthru-earth/opensensor-space-firmware/tree/main/docs/shared/templates/m5stack-cores3",
+      "first_template": {
+        "sha256": "e5df3fbdd5296f2249354b94f70983085bff161a5d0881a1748a91183748c425",
+        "href": "https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/d0b1ae8b018d7f68b57044978b5bea94c6fcad3b/docs/shared/templates/m5stack-cores3/66a8ddb5c75809db24018273705fbe1a53899818fcebce878d7846e235c80fa6.json"
+      }
+    },
+    "waveshare-esp32-s3-epaper-397": {
+      "vendor": "Waveshare",
+      "model": "ESP32-S3-ePaper-3.97",
+      "title": "Waveshare ESP32-S3-ePaper-3.97 with Sensirion SEN63C",
+      "home": "https://github.com/walkthru-earth/opensensor-space-firmware/tree/main/docs/shared/templates/waveshare-esp32-s3-epaper-397",
+      "first_template": {
+        "sha256": "e419f1ddbe5f356d06ffb74eea094989d0a639d4647058606a1d292edeef23ae",
+        "href": "https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/d0b1ae8b018d7f68b57044978b5bea94c6fcad3b/docs/shared/templates/waveshare-esp32-s3-epaper-397/158c62c61074d1d1cd48622792f693b94f24255b8c3ae8d52e5ac0f9ad923c63.json"
+      }
+    },
+    "waveshare-esp32-s3-sim7670g": {
+      "vendor": "Waveshare",
+      "model": "ESP32-S3-SIM7670G-4G V2.0",
+      "title": "Waveshare ESP32-S3-SIM7670G-4G V2.0 with Plantower PMS5003T, Sensirion SEN63C, Sensirion SPS30 and Analog Devices MAX17048",
+      "home": "https://github.com/walkthru-earth/opensensor-space-firmware/tree/main/docs/shared/templates/waveshare-esp32-s3-sim7670g",
+      "first_template": {
+        "sha256": "19eaf306ba90f8e204f666c1180ca25585d4a8872b965dbc2b894de5cf8af40f",
+        "href": "https://raw.githubusercontent.com/walkthru-earth/opensensor-space-firmware/d0b1ae8b018d7f68b57044978b5bea94c6fcad3b/docs/shared/templates/waveshare-esp32-s3-sim7670g/af5cb12e6541840adcf96908b8c48766f564d10306617aa93329a6cb86492b1c.json"
+      }
+    }
+  }
+}
