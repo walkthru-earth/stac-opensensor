@@ -168,6 +168,17 @@ So a reader that wants every row looks again, for example like this.
 Fetch each path once, since a file never changes. A listing costs far less than a GET for each name, so use one for the
 two wide looks when the store allows it. Do not continue a listing from the last key seen, because a late file sorts before it.
 
+**Files of a moving Thing can be published later on purpose.** A store can take them only some time after they were made,
+for example the files of a UTC day 24 hours after that day has ended. For a reader of such a Thing this means
+
+- The newest file can be one to two days old, as in this example. That alone does not say that the sensor is off.
+- `updated` of the Collection is the end of the newest uploaded file with an Item, so it can be earlier than the time up to which the sensor ran.
+- The missing files are not lost. The board keeps them and uploads them later under their usual names.
+- The hourly look at today and yesterday does not find them. In this example the files of Monday come on Wednesday,
+  so look at the day before yesterday too, or wait for the daily look.
+
+[Files that come later](#files-that-come-later) has the answer that a store gives to a board until then.
+
 ## Partitions
 
 A Thing's files are a Hive partitioned table. The Collection says so with the
@@ -589,6 +600,27 @@ so files that were refused before stay out until a person asks for one more offe
 The yes of the owner must be in force at the store before the Thing is set to `moving`.
 A store that compares the yes with the start of a window refuses the first moving file when both fall in one window.
 A file more than one day ahead has a wrong time in its rows. The board does not offer it again by itself when that day comes.
+
+#### Files that come later
+
+This part is informative. A store can also take a file, but not yet, for example to publish the files of a moving Thing only after
+some time. That is no refusal. The store answers with the status 429, the code `ObjectTooEarly` and the time from which it takes the file.
+
+```text
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>ObjectTooEarly</Code><NotBefore>2027-01-05T00:00:00Z</NotBefore><Message>The reason in words</Message></Error>
+```
+
+- `NotBefore` is in UTC with whole seconds, in exactly this form.
+- The answer is for a data file or a File Item, never for `collection.json`, README.md or AGENTS.md.
+- A board that knows the code keeps the file, offers it again from `NotBefore` on, and uploads older files and its Collection meanwhile.
+- A board that does not know the code takes it as any other 429. It keeps the file and tries again.
+- A file that waits is not uploaded yet, so the Collection does not count it in `extent`, `updated` and the year links.
+
+What this means for a reader is in [Find a file from the time](#find-a-file-from-the-time).
 
 ### README.md and AGENTS.md
 
