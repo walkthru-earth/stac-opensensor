@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Every other 400, 401 or 403 works as before.
   No schema, template or document changes.
 - A row with no location does not say why it has none.
+- Files of a moving Thing can be published later than they were made, and what that means for a reader. A store can answer HTTP 429
+  with the code `ObjectTooEarly` and a `NotBefore` time, and the board offers the file again from then on. Informative.
+  No schema, template or document changes.
 
 ### Changed
 
