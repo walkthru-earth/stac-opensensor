@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://walkthru-earth.github.io/stac-opensensor/v0.2.0/schema.json#",
+  "$id": "https://walkthru-earth.github.io/stac-opensensor/v0.2.1/schema.json#",
   "title": "OpenSensor Extension",
   "description": "STAC OpenSensor Extension for STAC Collections and STAC Items that describe the tables of sensor Things.",
   "type": "object",
@@ -12,7 +12,8 @@
     "stac_extensions": {
       "type": "array",
       "contains": {
-        "const": "https://walkthru-earth.github.io/stac-opensensor/v0.2.0/schema.json"
+        "type": "string",
+        "pattern": "^https://walkthru-earth\\.github\\.io/stac-opensensor/v0\\.2\\.[0-9]+/schema\\.json$"
       }
     },
     "type": {
@@ -82,6 +83,24 @@
     "fields": {
       "$comment": "Fields allowed at the top of a Collection and in Item properties.",
       "type": "object",
+      "if": {
+        "properties": {
+          "opensensor:mobility": {
+            "const": "moving"
+          }
+        },
+        "required": [
+          "opensensor:mobility"
+        ]
+      },
+      "then": {
+        "$comment": "A moving Thing is not in one place, so it has no placement.",
+        "not": {
+          "required": [
+            "opensensor:placement"
+          ]
+        }
+      },
       "properties": {
         "opensensor:primary": {
           "type": "string",
@@ -104,6 +123,13 @@
           "enum": [
             "fixed",
             "moving"
+          ]
+        },
+        "opensensor:placement": {
+          "description": "Whether a fixed Thing is indoors or outdoors, since 0.2.1. Left out when it is not known. A moving Thing has none.",
+          "enum": [
+            "indoor",
+            "outdoor"
           ]
         },
         "opensensor:boot_id": {

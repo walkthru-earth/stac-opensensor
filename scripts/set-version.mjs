@@ -17,14 +17,17 @@ const minor = (v) => v.split('.').slice(0, 2).join('.');
 const field = (v) => `"version": "${v}",`;
 const pattern = (v) => `"^${minor(v).replace('.', '\\\\.')}\\\\.[0-9]+$"`;
 
+// A document may name any patch of the minor.
+const urlPattern = (v) => `/stac-opensensor/v${minor(v).replace('.', '\\\\.')}\\\\.[0-9]+/`;
+
 // [file, text for a version, how often the file holds it]
 const PLACES = [
-  ['json-schema/schema.json', url, 2],
-  ['json-schema/profile.json', url, 3],
-  ...['template', 'footer', 'registry'].map((n) => [`json-schema/${n}.json`, url, 1]),
+  ...['schema', 'profile', 'template', 'footer', 'registry'].map((n) => [`json-schema/${n}.json`, url, 1]),
   ...['template', 'footer'].map((n) => [`json-schema/${n}.json`, pattern, 1]),
+  ['json-schema/schema.json', urlPattern, 1],
+  ['json-schema/profile.json', urlPattern, 2],
   ...['boards', 'columns', 'properties', 'scales'].map((n) => [`registry/${n}.json`, url, 1]),
-  ['scripts/canonical.mjs', url, 1],
+  ['scripts/canonical.mjs', pattern, 1],
   ['scripts/checks.mjs', url, 1],
   ['package.json', url, 4],
   ['package.json', field, 1],

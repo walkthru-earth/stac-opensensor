@@ -1,11 +1,12 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "thing": {
     "id": "b4d9e2a7-5c31-4f08-9e6a-1a7c3f2d8e54",
     "device_id": "3c84279f1a52",
     "board": "elecrow-crowpanel-epaper-42",
     "deployment_id": "unknown",
-    "mobility": "fixed"
+    "mobility": "fixed",
+    "placement": "indoor"
   },
   "firmware": {
     "version": "idf-crowpanel-parquet-v0.17",

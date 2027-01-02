@@ -7,6 +7,7 @@
 // A relative path is read from the directory npm was started in, so npm --prefix <checkout> works from anywhere.
 // --sha256 compares the bytes of each template with the digest the device or the footer names. It fails when no
 // file is a template, so a footer passed by mistake cannot pass for a digest check.
+// A document of a later patch than these checks gets a line of information, and a field they do not know is no error.
 // The exit code is 0 when every file passes, 1 when one fails and 2 on a usage error.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -55,8 +56,8 @@ const results = files.map((file) => {
   } catch (e) {
     return { file, kind: 'unchecked', errors: [`the validator failed on this file, ${e.message}`] };
   }
-  const { kind, errors } = checked;
-  const result = { file, kind, errors };
+  const { kind, errors, info } = checked;
+  const result = { file, kind, errors, info };
   if (kind === 'template') {
     result.sha256 = createHash('sha256').update(bytes).digest('hex');
     if (digest !== undefined && result.sha256 !== digest) {
@@ -69,10 +70,11 @@ const results = files.map((file) => {
 if (json) {
   console.log(JSON.stringify(results, null, 2));
 } else {
-  for (const { file, kind, errors, sha256 } of results) {
+  for (const { file, kind, errors, info, sha256 } of results) {
     const digestNote = sha256 ? ` sha256 ${sha256}` : '';
     console.log(`${errors.length === 0 ? 'ok' : 'FAIL'} ${file} (${kind})${digestNote}`);
     for (const e of errors) console.log(`  ${e}`);
+    for (const i of info ?? []) console.log(`  info, ${i}`);
   }
 }
 const noTemplate = digest !== undefined && !results.some((r) => r.kind === 'template');

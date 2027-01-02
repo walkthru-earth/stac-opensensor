@@ -15,21 +15,81 @@ export const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const readRepo = (path) => read(new URL(path, repo));
 
-export const base = 'https://walkthru-earth.github.io/stac-opensensor/v0.2.0/';
-const ajv = new Ajv({ allErrors: true, strict: false });
-addFormats(ajv);
-for (const name of ['schema', 'profile', 'template', 'footer', 'registry']) {
-  ajv.addSchema(readRepo(`json-schema/${name}.json`));
-}
-export const schemas = {
-  profile: ajv.getSchema(`${base}profile.json`),
-  template: ajv.getSchema(`${base}template.json`),
-  footer: ajv.getSchema(`${base}footer.json`),
-  registry: ajv.getSchema(`${base}registry.json`),
-  extension: ajv.getSchema(`${base}schema.json`),
-  boardRegistry: ajv.getSchema(`${base}registry.json#/definitions/boardRegistry`),
+export const base = 'https://walkthru-earth.github.io/stac-opensensor/v0.2.1/';
+// The checks of every schema. change is what to do to a schema before it is loaded.
+const load = (change = (schema) => schema) => {
+  const ajv = new Ajv({ allErrors: true, strict: false });
+  addFormats(ajv);
+  for (const name of ['schema', 'profile', 'template', 'footer', 'registry']) {
+    ajv.addSchema(change(readRepo(`json-schema/${name}.json`)));
+  }
+  return {
+    profile: ajv.getSchema(`${base}profile.json`),
+    template: ajv.getSchema(`${base}template.json`),
+    footer: ajv.getSchema(`${base}footer.json`),
+    registry: ajv.getSchema(`${base}registry.json`),
+    extension: ajv.getSchema(`${base}schema.json`),
+    boardRegistry: ajv.getSchema(`${base}registry.json#/definitions/boardRegistry`),
+  };
 };
-export const schemaErrors = (validate, doc) => (validate(doc) ? [] : [ajv.errorsText(validate.errors)]);
+export const schemas = load();
+// The same schemas, open to members they do not know, for a document of a later patch.
+const openSchemas = load((schema) => JSON.parse(JSON.stringify(schema), (key, value) => (
+  key === 'additionalProperties' && value === false ? undefined : value)));
+// The versions of the OpenSensor schemas that a document names. The schemas take any patch of their minor.
+export const versionsOf = (doc) => [...new Set((Array.isArray(doc.stac_extensions) ? doc.stac_extensions : [])
+  .map((e) => /^https:\/\/walkthru-earth\.github\.io\/stac-opensensor\/v([0-9.]+)\/(?:schema|profile)\.json$/.exec(e)?.[1])
+  .filter((v) => v !== undefined))];
+// The version of a document, from its OpenSensor schemas, or of a template or a footer, which hold it in a field.
+const versionOf = (doc) => ({
+  item: () => versionsOf(doc)[0], collection: () => versionsOf(doc)[0], template: () => doc.template_version, footer: () => doc.version,
+}[kindOf(doc)]?.());
+const own = /\/v([0-9.]+)\/$/.exec(base)[1];
+// A later patch of this minor can have a field that these schemas do not know, and that is no error of the document.
+const isLater = (doc) => {
+  const [major, minor, patch] = String(versionOf(doc)).split('.').map(Number);
+  const [ownMajor, ownMinor, ownPatch] = own.split('.').map(Number);
+  return major === ownMajor && minor === ownMinor && patch > ownPatch;
+};
+const schemasFor = (doc) => (isLater(doc) ? openSchemas : schemas);
+// What a checker says of a later patch, as information. It names each member the closed schemas refuse. A member that only one
+// branch of a oneOf refuses is known to the other branch.
+const laterInfo = (doc) => {
+  if (!isLater(doc)) return [];
+  const refused = new Map();
+  for (const validate of kindOf(doc) === 'template' ? [schemas.template] : [schemas.profile, schemas.extension]) {
+    if (validate(doc)) continue;
+    for (const { keyword, instancePath, schemaPath, params } of validate.errors) {
+      if (keyword !== 'additionalProperties') continue;
+      if (!refused.has(instancePath)) refused.set(instancePath, new Map());
+      const places = refused.get(instancePath);
+      places.set(schemaPath, [...(places.get(schemaPath) ?? []), params.additionalProperty]);
+    }
+  }
+  const unknown = [...refused].flatMap(([path, places]) => {
+    const [first, ...rest] = [...places.values()];
+    return [...new Set(first)].filter((name) => rest.every((names) => names.includes(name))).map((name) => `${path}/${name}`);
+  });
+  return [`this is a document of version ${versionOf(doc)}, and these checks know ${own}, so they do not check what is new`,
+    ...unknown.map((path) => `these checks do not know ${path}`)];
+};
+// Placement came with 0.2.1. The schemas of 0.2.0 refuse it in an Item and a Collection, and footer.json in a footer of 0.2.0.
+const placementErrors = (version, placement) => (version === '0.2.0' && placement !== undefined
+  ? ['placement came with 0.2.1, and this is a document of version 0.2.0'] : []);
+// An Item or a Collection is of one version, the one of the footer it is built from.
+export const documentVersionErrors = (doc) => {
+  const versions = versionsOf(doc);
+  return [...(versions.length > 1 ? [`stac_extensions names two versions of the OpenSensor schemas, ${versions.join(' and ')}`] : []),
+    ...placementErrors(versions[0], (doc.type === 'Feature' ? doc.properties : doc)['opensensor:placement'])];
+};
+const writer = new Ajv();
+export const schemaErrors = (validate, doc) => (validate(doc) ? [] : [writer.errorsText(validate.errors)]);
+
+// An Item or a Collection against the profile and the extension.
+const documentSchemaErrors = (doc) => {
+  const { profile, extension } = schemasFor(doc);
+  return [...schemaErrors(profile, doc), ...schemaErrors(extension, doc)];
+};
 
 // The registries of this repository, the ones a template is checked against.
 export const loadRegistries = () => ({
@@ -61,9 +121,17 @@ export const checkRegistry = (properties, scales) => {
   return errors;
 };
 
+// The members of a value that another one has too, at every depth.
+const shared = (value, other) => {
+  if (Array.isArray(value) && Array.isArray(other)) return value.map((v, i) => shared(v, other[i]));
+  if (!isObject(value) || !isObject(other)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(other, key)).map(([key, v]) => [key, shared(v, other[key])]));
+};
 // A scale id names one scale everywhere. A document that reuses a registry id must carry the same scale.
-export const scaleErrors = (scales, scaleRegistry) => Object.entries(scales ?? {})
-  .filter(([id, scale]) => declares(scaleRegistry.scales, id) && !same(scale, scaleRegistry.scales[id]))
+// The registry of a later patch can have more members than this one, so for such a document only the known ones count.
+export const scaleErrors = (scales, scaleRegistry, later = false) => Object.entries(scales ?? {})
+  .filter(([id, scale]) => declares(scaleRegistry.scales, id)
+    && !same(later ? shared(scale, scaleRegistry.scales[id]) : scale, scaleRegistry.scales[id]))
   .map(([id]) => `scale ${id} differs from registry/scales.json`);
 
 // Display hints in the template or the Collection. primary and scale must name what the document holds.
@@ -83,7 +151,7 @@ export const hintErrors = (doc, scaleRegistry) => {
       errors.push(`column ${column.name} has classification:bitfields but its unit is not {bitmask}`);
     }
   }
-  return [...errors, ...scaleErrors(doc['opensensor:scales'], scaleRegistry)];
+  return [...errors, ...scaleErrors(doc['opensensor:scales'], scaleRegistry, isLater(doc))];
 };
 
 // Every column property is in the registry, with the same unit. A column whose role makes the property optional,
@@ -214,7 +282,7 @@ export const templateColumnErrors = (doc, columnRegistry) => {
 // A footer on its own. A prefix points at the columns of one sensor, so no two sensors share it. The main sensor has the
 // empty one and goes first. A board where only a second sensor answered has no main sensor.
 export const footerErrors = (doc, columnRegistry) => {
-  const schema = schemaErrors(schemas.footer, doc);
+  const schema = schemaErrors(schemasFor(doc).footer, doc);
   if (schema.length > 0) return schema;
   const prefixes = doc.sensors.map((s) => s.prefix);
   const errors = new Set(prefixes).size === prefixes.length ? [] : ['two sensors have the same prefix'];
@@ -229,7 +297,7 @@ export const footerErrors = (doc, columnRegistry) => {
 
 // A board template on its own. The dictionary link must carry the digest the firmware block names.
 export const checkTemplate = (doc, { registry, scaleRegistry, columnRegistry }) => {
-  const schema = schemaErrors(schemas.template, doc);
+  const schema = schemaErrors(schemasFor(doc).template, doc);
   if (schema.length > 0) return schema;
   const errors = [...hintErrors(doc, scaleRegistry), ...registryErrors(doc, registry), ...manifestErrors(doc.firmware),
     ...templateColumnErrors(doc, columnRegistry)];
@@ -431,7 +499,7 @@ export const before = (a, b) => {
 
 // A File Item on its own. Its id is the UTC date and its file name, and its data sits beside it.
 export const itemErrors = (file, doc) => {
-  const schema = [...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)];
+  const schema = documentSchemaErrors(doc);
   if (schema.length > 0) return schema;
   const errors = geometryErrors(doc);
   const stem = basename(file, '.json');
@@ -444,7 +512,7 @@ export const itemErrors = (file, doc) => {
   if (before(doc.properties?.end_datetime, doc.properties?.start_datetime)) {
     errors.push('end_datetime is before start_datetime');
   }
-  errors.push(...slotErrors(doc));
+  errors.push(...slotErrors(doc), ...documentVersionErrors(doc));
   return [...errors, ...itemLinkErrors(doc)];
 };
 // The rules of the name and its fields that profile.json cannot hold.
@@ -621,7 +689,7 @@ export const catalogErrors = (doc) => {
 // The schema first, since the other checks of a kind assume its shape.
 const afterSchema = (schema, checks) => (schema.length > 0 ? schema : checks());
 
-// Every single document check, picked by kind. Checks that join documents stay in check-profile.mjs.
+// Every single document check, picked by kind. info is what is worth saying and no error, such as a later patch than this one. Checks that join documents stay in check-profile.mjs.
 export const validateDocument = (file, doc, regs) => {
   const kind = kindOf(doc);
   const errors = {
@@ -630,13 +698,13 @@ export const validateDocument = (file, doc, regs) => {
       ? checkRegistry(doc, regs.scaleRegistry) : [])),
     'board registry': () => schemaErrors(schemas.boardRegistry, doc),
     'column registry': () => columnRegistryErrors(doc, regs.registry),
-    collection: () => afterSchema([...schemaErrors(schemas.profile, doc), ...schemaErrors(schemas.extension, doc)], () => [...hintErrors(doc, regs.scaleRegistry),
-      ...columnErrors(doc), ...registryErrors(doc, regs.registry), ...portolanErrors(doc)]),
+    collection: () => afterSchema(documentSchemaErrors(doc), () => [...hintErrors(doc, regs.scaleRegistry),
+      ...columnErrors(doc), ...registryErrors(doc, regs.registry), ...portolanErrors(doc), ...documentVersionErrors(doc)]),
     item: () => itemErrors(file, doc),
     catalog: () => catalogErrors(doc),
     footer: () => footerErrors(doc, regs.columnRegistry),
     'geo key': () => geoKeyErrors(doc),
     unknown: () => ['not a template, registry, Collection, Item, Catalog, footer or geo key'],
   }[kind]();
-  return { kind, errors };
+  return { kind, errors, info: laterInfo(doc) };
 };

@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Title | OpenSensor |
-| Identifier | <https://walkthru-earth.github.io/stac-opensensor/v0.2.0/schema.json> |
+| Identifier | <https://walkthru-earth.github.io/stac-opensensor/v0.2.1/schema.json> |
 | Field Name Prefix | opensensor |
 | Scope | Collection, Item |
 | [Maturity Classification](https://github.com/radiantearth/stac-spec/tree/master/extensions/README.md#extension-maturity) | Proposal |
@@ -90,6 +90,7 @@ Used at the top of a Collection and in Item Properties.
 | opensensor:scales            | Map\<string, [Scale Object](#scale-object)> | Health or comfort scales, keyed by scale id |
 | opensensor:sample_interval_s | number                                      | Seconds between samples |
 | opensensor:mobility          | string                                      | `fixed` when the Thing stays in one place, `moving` when it changes place |
+| opensensor:placement         | string                                      | `indoor` or `outdoor`, for a fixed Thing only. Left out when it is not known, see [Placement](PROFILE.md#placement) |
 | opensensor:primary           | string                                      | Name of the column a client shows first, Collection only |
 | opensensor:boot_id           | string                                      | Random id of the boot that wrote the file, 32 lower case hex characters, Item only |
 | opensensor:sequence_range    | \[integer, integer]                         | Smallest and largest row sequence number of the file, counted within one boot, Item only |
@@ -289,7 +290,8 @@ npm run --silent validate -- --json path/to/collection.json path/to/item.json > 
 ```
 
 `TEMPLATE_SHA256` is the 64 hex digest the device or the footer names, and `--sha256` compares the template's bytes
-with it. `--json` prints a report for CI, and `--silent` keeps npm's banner out of it.
+with it. A document of a later patch than these checks gets a line of information, and a field they do not know is no error.
+`--json` prints a report for CI, and `--silent` keeps npm's banner out of it.
 From another directory run `npm --prefix /path/to/checkout run validate -- ./sample.json`, and `./sample.json` is read
 from that directory.
 The exit code is 0 when every file passes, 1 when one fails and 2 on a usage error. It is also 1 when `--sha256`
