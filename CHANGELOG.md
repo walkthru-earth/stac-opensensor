@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.2.1] - 2027-01-02
+
+### In short
+
+A fixed Thing says whether it is indoors or outdoors. Every 0.2.x is readable by a reader of 0.2, and every document of v0.2.0 stays valid.
+
+Who has to change what
+
+- **Checkers, the validator and the registry** move to these schemas before a board writes 0.2.1. Those of v0.2.0 take only their own address
+- **Firmware** writes the answer and the version in the footer, and takes both from there for the File Item and the Collection.
+  The board templates of v0.2.0 stay valid, and newer ones can follow
+- **The app** asks for the answer with the location, and takes every 0.2.x
+- **People who read the data** can filter by `opensensor:placement` of the File Item. No field means not known and is never counted as outdoors
+
 ### Added
 
 - How a reader finds the present place and the earlier places of a fixed Thing from its File Items, OD-2026-12-30-1.
@@ -314,6 +328,7 @@ It was replaced by this release before any outside use, so nothing published und
 - Templates are fetched from any immutable URL and readers check their SHA-256
 - Property URIs are board neutral. The local fallback is `urn:walkthru-earth:property:<quantity>`
 
-[Unreleased]: <https://github.com/walkthru-earth/stac-opensensor/compare/v0.2.0...HEAD>
+[Unreleased]: <https://github.com/walkthru-earth/stac-opensensor/compare/v0.2.1...HEAD>
+[v0.2.1]: <https://github.com/walkthru-earth/stac-opensensor/tree/v0.2.1>
 [v0.2.0]: <https://github.com/walkthru-earth/stac-opensensor/tree/v0.2.0>
 [v0.1.0]: <https://github.com/walkthru-earth/stac-opensensor/tree/v0.1.0>
