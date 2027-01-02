@@ -40,7 +40,7 @@ const placementErrors = (version, placement) => (version === '0.2.0' && placemen
 export const documentVersionErrors = (doc) => {
   const versions = versionsOf(doc);
   return [...(versions.length > 1 ? [`stac_extensions names two versions of the OpenSensor schemas, ${versions.join(' and ')}`] : []),
-    ...placementErrors(versions[0], (doc.properties ?? doc)['opensensor:placement'])];
+    ...placementErrors(versions[0], (doc.type === 'Feature' ? doc.properties : doc)['opensensor:placement'])];
 };
 export const schemaErrors = (validate, doc) => (validate(doc) ? [] : [ajv.errorsText(validate.errors)]);
 

@@ -909,6 +909,8 @@ const noItem = {
     mustFail(file, 'a v0.2.0 Item with placement', single(file, old), 'came with 0.2.1');
     const oldThing = { ...with_(collection, 'indoor'), stac_extensions: atVersion(collection.stac_extensions, first) };
     mustFail(file, 'a v0.2.0 Collection with placement', single('collection.json', oldThing), 'came with 0.2.1');
+    mustFail(file, 'a v0.2.0 Collection with placement and a properties object', single('collection.json', { ...oldThing, properties: {} }),
+      'came with 0.2.1');
   }
 }
 
