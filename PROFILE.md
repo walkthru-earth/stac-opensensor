@@ -40,11 +40,14 @@ The `$id` stays as it is. Validators follow the redirect and fetch the same byte
 | A File Item names in `stac_extensions` the version in the footer of its own file | MUST |
 | A Thing Collection names there the version in the footer of its [latest file](#writers) | MUST |
 | The OpenSensor extension and this profile have the same version in one document | MUST |
-| A checker checks a document with the schemas of its own version or of a later patch of the same minor | MUST |
+| A checker reports a Collection that names another version than the footer of the latest file as a warning and not as an error | MUST |
+| A checker has the schemas of the latest patch | SHOULD |
+| A checker that meets a later patch than its own says so as information, and reports no field it does not know as an error | MUST |
 
 A store can hold files of several patches, since a finished file never changes. Each keeps the version of its time.
 From 0.2.1 the schemas take the address of every patch of their minor. Those of 0.2.0 take only their own address and no field
 they do not know, so a checker that has only them cannot check a later patch. That is no error of the document.
+A board that was updated publishes its first file of the new version a little before its new Collection, so a difference there is only a warning.
 
 ## Layers
 
@@ -1057,7 +1060,7 @@ An open balcony is outdoors, and a balcony closed with glass is indoors.
 | The value comes from the owner. A writer that does not know it leaves the field out and writes no word for it | MUST |
 | A reader treats a missing field as not known. It does not guess it, and does not count such a Thing as outdoors | MUST |
 | A moving Thing has no placement, in no document | MUST |
-| A footer, an Item or a Collection with a placement has version 0.2.1 or later, since the schemas of 0.2.0 refuse the field | MUST |
+| A footer, an Item or a Collection with a placement has version 0.2.1 or later, since the schemas of 0.2.0 refuse the field in an Item and a Collection | MUST |
 | A board starts a new file when the placement changes, so one file has one placement | MUST |
 | A new cell ends the old answer, unless the same change brings a new one | MUST |
 | A change to `moving` ends the answer. Back at `fixed` it is not known until the owner is asked again | MUST |

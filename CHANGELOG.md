@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A File Item names the version in the footer of its own file, and a Collection that of its latest file. So the files of 0.2.0 keep
   their documents. The schemas take the address of every patch of 0.2, where those of 0.2.0 take only their own.
   A checker that has only the v0.2.0 schemas has to move to these before a board writes 0.2.1.
+- A Collection of another version than its latest file is a warning and not an error, as for the mobility and the placement.
+- A checker that meets a later patch than its own says so as information, and a field it does not know is no error.
+  `npm run validate` does this, and its `--json` report has a new list `info` for each file.
 - The builder refuses a footer of another minor version. Before, it gave an Item that named the version of the builder.
 - `opensensor:mobility` of a File Item equals `thing.mobility` in the footer of its own file, and no longer the Collection.
   The Collection names the mobility of its latest file, and a difference there is a warning and not an error, OD-2027-01-01-2.

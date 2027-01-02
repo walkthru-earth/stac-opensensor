@@ -57,7 +57,7 @@ const warn = (file, message) => console.warn(`warning ${file}: ${message}`);
 
 // The shared version. A document of the minor before or after it is another contract, and a patch is not.
 const { version } = read('package.json');
-const [major, minor] = version.split('.').map(Number);
+const [major, minor, patchNumber] = version.split('.').map(Number);
 const patchVersion = `${major}.${minor}.7`;
 const otherMinors = [minor + 1, ...(minor > 0 ? [minor - 1] : [])].map((m) => `${major}.${m}.0`);
 const atVersion = (extensions, other) => extensions.map((e) => e.replace(shared.base, shared.base.replace(`/v${version}/`, `/v${other}/`)));
@@ -180,7 +180,7 @@ const latestOf = (mine) => latestFile(mine.map(fileOf)).entry;
 // The examples hold every uploaded Item, so the ledger is the union of their boxes and their earliest start.
 // The start is the earliest instant, so 13:00:00Z comes before 13:00:00.5Z although it sorts after it as text.
 // Another mobility than that of the latest file is only a warning, since a reader can see a new file before the new Collection.
-// The placement is the same. The rest is then compared under the mobility and the placement the Collection names, which its default description holds too.
+// The placement and the version are the same. The rest is then compared under the three the Collection names, which its default description holds too.
 const rebuildCollection = (doc, items, warnOf = (message) => warn(doc.id, message)) => {
   const owner = ownerOf(doc.id);
   const mine = items.filter(([, item]) => item.collection === doc.id);
@@ -190,7 +190,9 @@ const rebuildCollection = (doc, items, warnOf = (message) => warn(doc.id, messag
   if (mobility !== latest.thing.mobility) warnOf('opensensor:mobility differs from thing.mobility in the footer of the latest file');
   const placement = doc['opensensor:placement'];
   if (placement !== latest.thing.placement) warnOf('opensensor:placement differs from thing.placement in the footer of the latest file');
-  const footer = { ...latest, thing: { ...latest.thing, mobility, placement } };
+  const [named = latest.version] = shared.versionsOf(doc);
+  if (named !== latest.version) warnOf(`names version ${named}, not ${latest.version} as the footer of the latest file`);
+  const footer = { ...latest, version: named, thing: { ...latest.thing, mobility, placement } };
   const entry = templates.get(`1220${footer.template?.sha256}`);
   if (!entry) return ['the footer names no template in templates/'];
   const boxes = mine.map(([, item]) => item.bbox);
@@ -904,7 +906,9 @@ const noItem = {
   // v0.2.0 has no placement, and its schemas refuse the field.
   const first = `${major}.${minor}.0`;
   if (first === '0.2.0') {
-    mustFail(file, 'a v0.2.0 footer with placement', checkFooter(footerOf('indoor', 'fixed', first)), 'came with 0.2.1');
+    mustFail(file, 'a v0.2.0 footer with placement', checkFooter(footerOf('indoor', 'fixed', first)), 'must NOT be valid');
+    mustFail(file, 'a v0.2.0 footer with placement, by footer.json', schemaErrors(footerSchema, footerOf('indoor', 'fixed', first)),
+      'must NOT be valid');
     const old = { ...itemWith(item, 'indoor'), stac_extensions: atVersion(item.stac_extensions, first) };
     mustFail(file, 'a v0.2.0 Item with placement', single(file, old), 'came with 0.2.1');
     const oldThing = { ...with_(collection, 'indoor'), stac_extensions: atVersion(collection.stac_extensions, first) };
@@ -937,6 +941,111 @@ for (const patch of [`${major}.${minor}.0`, patchVersion, `${major}.${minor}.12`
   const half = { ...item, stac_extensions: item.stac_extensions.map((e, i, all) => (i === all.length - 1 ? atVersion([e], patch)[0] : e)) };
   mustFail(file, `an Item with the extension of ${version} and the profile of ${patch}`, shared.validateDocument(file, half, regs).errors,
     'two versions');
+}
+// A board that was updated publishes its first file of the new version a little before its new Collection. So another version
+// than that of the latest file is a warning, in both directions, and the rest is compared under the version the Collection names.
+for (const mobility of ['fixed', 'moving']) {
+  const [file, item, fixture] = itemOf(mobility);
+  const collection = collectionOf(file, item);
+  for (const patch of [`${major}.${minor}.0`, `${major}.${minor}.${patchNumber + 1}`].filter((v) => v !== version)) {
+    const warnings = [];
+    const other = { ...collection, stac_extensions: atVersion(collection.stac_extensions, patch) };
+    const errors = rebuildCollection(other, [[file, item, fixture]], (message) => warnings.push(message));
+    mustFail(file, `a ${patch} Collection whose latest file is of ${version}`, warnings,
+      `names version ${patch}, not ${version} as the footer of the latest file`);
+    if (warnings.length !== 1) report(file, [`a ${patch} Collection whose latest file is of ${version} has ${warnings.length} warnings`]);
+    report(file, errors.map((e) => `a Collection of another version than its latest file is an error and not a warning, ${e}`));
+  }
+  const warnings = [];
+  rebuildCollection(collection, [[file, item, fixture]], (message) => warnings.push(message));
+  report(file, warnings.map((e) => `a Collection of the version of its latest file gets a warning, ${e}`));
+}
+
+// A later patch than this one can have a field that these checks do not know. They say so as information and not as an error,
+// in every place where the schemas are closed. The same field in a document of this version or an older one stays an error.
+{
+  const regs = { registry, scaleRegistry, columnRegistry };
+  const later = `${major}.${minor}.${patchNumber + 1}`;
+  const [file, item] = itemOf('fixed');
+  const [collectionFile, collection] = [...collections.values()].find(([, doc]) => doc['opensensor:scales']);
+  const { file: templateFile, doc: template } = [...templates.values()]
+    .find(({ doc }) => doc.firmware.config_keys && doc.firmware.setup && doc.firmware.settings);
+  const gated = (doc) => columnsOf(doc).find((c) => c['opensensor:valid_when']);
+  const firstOf = (map) => Object.values(map)[0];
+  const places = [
+    ['an Item', file, item, (doc) => doc.properties],
+    ['a Collection', collectionFile, collection, (doc) => doc],
+    ['a column of a Collection', collectionFile, collection, (doc) => columnsOf(doc)[0]],
+    ['a scale of a Collection', collectionFile, collection, (doc) => firstOf(doc['opensensor:scales'])],
+    ['a scale step of a Collection', collectionFile, collection, (doc) => firstOf(doc['opensensor:scales']).steps[0]],
+    ['the firmware block of a template', templateFile, template, (doc) => doc.firmware],
+    ['a setup step of a template', templateFile, template, (doc) => doc.firmware.setup[0]],
+    ['a settings section of a template', templateFile, template, (doc) => doc.firmware.settings[0]],
+    ['a config key of a template', templateFile, template, (doc) => firstOf(doc.firmware.config_keys)],
+  ];
+  const gatedCollection = [...collections.values()].find(([, doc]) => gated(doc));
+  if (gatedCollection) places.push(['a gate of a Collection', ...gatedCollection, (doc) => gated(doc)['opensensor:valid_when']]);
+  const to = (doc, v) => (doc.template_version ? { ...structuredClone(doc), template_version: v }
+    : { ...structuredClone(doc), stac_extensions: atVersion(doc.stac_extensions, v) });
+  for (const [what, path, doc, place] of places) {
+    for (const v of [version, later]) {
+      const changed = to(doc, v);
+      place(changed)['opensensor:new_field'] = 'x';
+      const { errors, info } = shared.validateDocument(path, changed, regs);
+      if (v === version) {
+        mustFail(path, `${what} of ${v} with an unknown field`, errors, 'additional properties');
+        report(path, (info ?? ['no info list']).map((e) => `${what} of ${v} gets information, ${e}`));
+      } else {
+        report(path, errors.map((e) => `${what} of ${v} with an unknown field fails, ${e}`));
+        mustFail(path, `${what} of ${v} with an unknown field, as information`, info ?? [], 'opensensor:new_field');
+        if (info?.length !== 2) report(path, [`${what} of ${v} gets other information too, ${info?.join(', ')}`]);
+      }
+    }
+  }
+  for (const list of ['x', null, { a: 1 }]) {
+    mustFail(file, `an Item whose stac_extensions is ${JSON.stringify(list)}`,
+      shared.validateDocument(file, { ...item, stac_extensions: list }, regs).errors, 'stac_extensions');
+  }
+  // It also says so with no unknown field, and what it does know is checked as before.
+  const footerDoc = { ...read(`footers/${footerFiles[0]}`), version: later };
+  for (const [what, path, doc] of [['an Item', file, to(item, later)], ['a Collection', collectionFile, to(collection, later)],
+    ['a template', templateFile, to(template, later)], ['a footer', footerFiles[0], footerDoc]]) {
+    const { errors, info } = shared.validateDocument(path, doc, regs);
+    report(path, errors.map((e) => `${what} of ${later} fails, ${e}`));
+    mustFail(path, `${what} of ${later}, as information`, info ?? [], `version ${later}, and these checks know ${version}`);
+  }
+  const wrong = to(item, later);
+  wrong.properties['opensensor:placement'] = 'balcony';
+  mustFail(file, `an Item of ${later} with a wrong placement`, shared.validateDocument(file, wrong, regs).errors, 'opensensor:placement');
+  const wrongScale = to(collection, later);
+  firstOf(wrongScale['opensensor:scales']).steps[0].upper += 1;
+  mustFail(collectionFile, `a Collection of ${later} with another limit in a registry scale`,
+    shared.validateDocument(collectionFile, wrongScale, regs).errors, 'differs from registry/scales.json');
+  const later12 = to(item, `${major}.${minor}.${patchNumber + 11}`);
+  later12.properties['opensensor:new_field'] = 'x';
+  report(file, shared.validateDocument(file, later12, regs).errors.map((e) => `a patch with two digits is not seen as later, ${e}`));
+  // Another minor stays refused, also when its patch number is greater.
+  for (const other of otherMinors) {
+    const far = to(item, other.replace(/0$/, '9'));
+    mustFail(file, `an Item of ${other.replace(/0$/, '9')}, by the single checks`, shared.validateDocument(file, far, regs).errors, 'stac_extensions');
+  }
+  // A plain version member of a Collection is that of the STAC Version extension and not ours.
+  const versioned = { ...structuredClone(collection), version: later, 'opensensor:new_field': 'x' };
+  mustFail(collectionFile, 'a Collection with a version member of its own and an unknown field',
+    shared.validateDocument(collectionFile, versioned, regs).errors, 'additional properties');
+  // The command prints it and still exits 0.
+  const folder = mkdtempSync(join(tmpdir(), 'later-'));
+  try {
+    const path = join(folder, basename(file));
+    writeFileSync(path, JSON.stringify(later12));
+    const run = (...args) => spawnSync(process.execPath, ['scripts/validate.mjs', ...args, path], { encoding: 'utf8' });
+    const plain = run();
+    mustFail(file, 'validate.mjs with a later patch', plain.status === 0 ? [plain.stdout] : [], 'info, ');
+    const asJson = run('--json');
+    mustFail(file, 'validate.mjs --json with a later patch', asJson.status === 0 ? JSON.parse(asJson.stdout)[0].info : [], 'opensensor:new_field');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 // The builder refuses a footer of another minor, since it cannot know what a document of that version looks like.
 for (const other of [...otherMinors, undefined]) {
